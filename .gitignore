@@ -1,6 +1,6 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+# ==> keeping generated and local-only files out of version control
 
-# dependencies
+# ==> dependencies are restored from the lockfile
 /node_modules
 /.pnp
 .pnp.*
@@ -10,32 +10,35 @@
 !.yarn/releases
 !.yarn/versions
 
-# testing
+# ==> test reports are generated locally
 /coverage
+/playwright-report
+/test-results
 
-# next.js
+# ==> next.js creates these build artifacts
 /.next/
 /out/
 
-# production
+# ==> production bundles are generated during deployment
 /build
 
-# misc
+# ==> operating systems may add local metadata
 .DS_Store
 *.pem
 
-# debug
+# ==> package managers create these logs after failures
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# ==> environment files may contain secrets
 .env*
+!.env.example
 
-# vercel
+# ==> vercel keeps local project state here
 .vercel
 
-# typescript
+# ==> typescript and next.js regenerate these files
 *.tsbuildinfo
 next-env.d.ts

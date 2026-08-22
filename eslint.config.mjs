@@ -5,9 +5,9 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  // Override default ignores of eslint-config-next.
+  // ==> keeping generated framework output out of lint runs
   globalIgnores([
-    // Default ignores of eslint-config-next:
+    // ==> these paths are created by builds and type generation
     ".next/**",
     "out/**",
     "build/**",

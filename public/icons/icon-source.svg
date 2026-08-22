@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="MemoraVoice AI app icon">
+  <defs>
+    <linearGradient id="background" x1="42" y1="20" x2="474" y2="492" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#B59AF2"/>
+      <stop offset=".48" stop-color="#7655C7"/>
+      <stop offset="1" stop-color="#3E2C65"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="translate(256 198) rotate(90) scale(150)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFF6FC" stop-opacity=".76"/>
+      <stop offset="1" stop-color="#FFF6FC" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="page" x1="126" y1="287" x2="381" y2="413" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFF9F4"/>
+      <stop offset="1" stop-color="#EDE5F7"/>
+    </linearGradient>
+    <filter id="shadow" x="80" y="78" width="352" height="354" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="20" stdDeviation="20" flood-color="#21143B" flood-opacity=".3"/>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#background)"/>
+  <circle cx="256" cy="198" r="154" fill="url(#glow)"/>
+  <circle cx="405" cy="109" r="38" fill="#F4C7CF" fill-opacity=".9"/>
+  <g filter="url(#shadow)">
+    <path d="M256 338c-30-35-77-53-140-53v112c60 0 106 14 140 43V338Z" fill="url(#page)"/>
+    <path d="M256 338c30-35 77-53 140-53v112c-60 0-106 14-140 43V338Z" fill="url(#page)"/>
+    <path d="M256 338v102" stroke="#CBBDE1" stroke-width="12" stroke-linecap="round"/>
+    <rect x="222" y="106" width="68" height="150" rx="34" fill="#FFF9F4"/>
+    <path d="M188 218v8c0 38 30 68 68 68s68-30 68-68v-8" fill="none" stroke="#FFF9F4" stroke-width="22" stroke-linecap="round"/>
+    <path d="M256 294v42" stroke="#FFF9F4" stroke-width="22" stroke-linecap="round"/>
+    <path d="M214 336h84" stroke="#FFF9F4" stroke-width="22" stroke-linecap="round"/>
+    <path d="M171 154c-18 20-18 51 0 72M341 154c18 20 18 51 0 72" fill="none" stroke="#EADAF7" stroke-width="13" stroke-linecap="round"/>
+  </g>
+</svg>
