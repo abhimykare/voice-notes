@@ -1,13 +1,21 @@
 import type { MetadataRoute } from "next";
 
-import { SITE_URL } from "@/lib/seo";
+import { absoluteUrl } from "@/config/site";
+import { privacyPageLastModified } from "@/features/landing/privacy-content";
 
+/** ==> only indexable public pages are listed; app, auth, demo, and offline routes are intentionally absent */
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     {
-      url: SITE_URL,
+      url: absoluteUrl("/"),
       changeFrequency: "weekly",
       priority: 1,
+    },
+    {
+      url: absoluteUrl("/privacy"),
+      lastModified: privacyPageLastModified,
+      changeFrequency: "monthly",
+      priority: 0.5,
     },
   ];
 }

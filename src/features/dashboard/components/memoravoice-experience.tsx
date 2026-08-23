@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   BookHeart,
   Home,
@@ -20,6 +26,10 @@ import {
   setActiveOfflineScope,
   writeOfflineMemoryCache,
 } from "@/features/memories";
+import {
+  describeWeeklyInsight,
+  summarizeRecentWeek,
+} from "@/features/memories/insights";
 import { SettingsPanel } from "@/features/settings";
 import {
   OfflineQueueSync,
@@ -45,6 +55,13 @@ const navigation = [
   { icon: Settings, id: "settings", label: "Settings" },
 ] as const;
 
+const subscribeToNothing = () => () => undefined;
+
+/** ==> the visitor's local date is only known in the browser, so the server renders a neutral placeholder */
+function readLocalDate() {
+  return new Intl.DateTimeFormat("en", { dateStyle: "full" }).format(new Date());
+}
+
 function toDisplayMemory(memory: DomainMemory, localOnly = false): MemoryEntry {
   const recordedAt = new Intl.DateTimeFormat("en", {
     day: "numeric",
@@ -54,7 +71,6 @@ function toDisplayMemory(memory: DomainMemory, localOnly = false): MemoryEntry {
   }).format(new Date(memory.recordedAt));
 
   return {
-    duration: "Voice memory",
     emotionTags: memory.emotionTags,
     id: memory.id,
     localOnly,
@@ -71,7 +87,6 @@ function toDisplayMemory(memory: DomainMemory, localOnly = false): MemoryEntry {
 
 function toLocalMemory(memory: QueuedVoiceDraft): MemoryEntry {
   return {
-    duration: "Local demo",
     emotionTags: memory.emotionTags,
     id: memory.queueId,
     localOnly: true,
@@ -132,9 +147,13 @@ export function MemoraVoiceExperience({
   );
   const voiceDialogRef = useRef<HTMLDivElement>(null);
   const queueScope = userId || "demo";
-  const currentDate = new Intl.DateTimeFormat("en", {
-    dateStyle: "full",
-  }).format(new Date());
+  const currentDate = useSyncExternalStore(
+    subscribeToNothing,
+    readLocalDate,
+    () => "Today",
+  );
+  const weeklyInsight = summarizeRecentWeek(memories);
+  const weeklyPeak = Math.max(1, ...weeklyInsight.counts);
 
   const refreshMemories = useCallback(async () => {
     if (demo) {
@@ -252,6 +271,7 @@ export function MemoraVoiceExperience({
           <span
             aria-label={`${userName} profile`}
             className="grid size-11 place-items-center rounded-xl bg-accent text-xs font-bold text-accent-contrast"
+            role="img"
           >
             {userName.slice(0, 1).toUpperCase()}
           </span>
@@ -301,14 +321,21 @@ export function MemoraVoiceExperience({
             </div>
             <p className="mt-4 text-sm font-semibold">Your week in feelings</p>
             <p className="mt-1.5 text-xs leading-5 text-muted">
-              Calm and hopeful moments showed up most often.
+              {describeWeeklyInsight(weeklyInsight)}
             </p>
-            <div className="mt-4 flex h-8 items-end gap-1">
-              {[42, 68, 48, 84, 58, 72, 52].map((height, index) => (
+            <div
+              aria-label={`Memories per day for the last seven days: ${weeklyInsight.counts.join(", ")}`}
+              className="mt-4 flex h-8 items-end gap-1"
+              role="img"
+            >
+              {weeklyInsight.counts.map((count, index) => (
                 <span
                   className="flex-1 rounded-sm bg-gradient-to-t from-accent/45 to-accent-secondary/60"
-                  key={`${height}-${index}`}
-                  style={{ height: `${height}%` }}
+                  key={weeklyInsight.labels[index] + index}
+                  style={{
+                    height: `${Math.max(count > 0 ? 25 : 8, Math.round((count / weeklyPeak) * 100))}%`,
+                    opacity: count > 0 ? 1 : 0.35,
+                  }}
                 />
               ))}
             </div>
@@ -343,7 +370,11 @@ export function MemoraVoiceExperience({
               >
                 <Search size={18} />
               </button>
-              <span className="grid size-11 place-items-center rounded-xl bg-accent text-sm font-bold text-accent-contrast">
+              <span
+                aria-label={`${userName} profile`}
+                className="grid size-11 place-items-center rounded-xl bg-accent text-sm font-bold text-accent-contrast"
+                role="img"
+              >
                 {userName.slice(0, 1).toUpperCase()}
               </span>
             </div>

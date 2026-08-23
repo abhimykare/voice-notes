@@ -3,10 +3,8 @@ import { DM_Sans, Space_Grotesk } from "next/font/google";
 
 import { NetworkStatus } from "@/components/pwa/network-status";
 import { PwaProvider } from "@/components/pwa/pwa-provider";
-import { JsonLd } from "@/components/seo/json-ld";
 import { siteConfig } from "@/config/site";
-import { ThemeHydrator } from "@/features/settings";
-import { memoraVoiceJsonLd } from "@/lib/seo";
+import { ThemeHydrator } from "@/features/settings/store/theme-store";
 
 import "./globals.css";
 
@@ -24,21 +22,19 @@ const spaceGrotesk = Space_Grotesk({
   weight: "variable",
 });
 
-const title = "MemoraVoice AI — Speak the moment. Keep the feeling.";
-
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url),
   applicationName: siteConfig.name,
   title: {
-    default: title,
+    default: siteConfig.title,
     template: `%s | ${siteConfig.name}`,
   },
   description: siteConfig.description,
   keywords: [
     "voice diary",
     "AI journal",
-    "voice memories",
-    "speech to text journal",
+    "voice journal app",
+    "speech to text diary",
     "private digital diary",
     "progressive web app",
   ],
@@ -46,9 +42,6 @@ export const metadata: Metadata = {
   creator: siteConfig.name,
   publisher: siteConfig.name,
   category: "lifestyle",
-  alternates: {
-    canonical: "/",
-  },
   formatDetection: {
     address: false,
     email: false,
@@ -56,25 +49,15 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    locale: "en_IN",
-    url: "/",
+    locale: siteConfig.locale,
     siteName: siteConfig.name,
-    title,
+    title: siteConfig.title,
     description: siteConfig.description,
-    images: [
-      {
-        url: "/images/voice-journal-hero.jpg",
-        width: 1586,
-        height: 992,
-        alt: "A person recording a voice memory beside an open journal",
-      },
-    ],
   },
   twitter: {
     card: "summary_large_image",
-    title,
+    title: siteConfig.title,
     description: siteConfig.description,
-    images: ["/images/voice-journal-hero.jpg"],
   },
   robots: {
     index: true,
@@ -94,19 +77,13 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      {
-        url: "/icons/icon-192.png",
-        sizes: "192x192",
-        type: "image/png",
-      },
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
     shortcut: "/favicon.ico",
     apple: [
-      {
-        url: "/icons/apple-touch-icon.png",
-        sizes: "180x180",
-        type: "image/png",
-      },
+      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
     ],
   },
 };
@@ -128,17 +105,21 @@ export const viewport: Viewport = {
   ],
 };
 
+/**
+ * ==> applies the persisted theme before first paint so the page never flashes the wrong scheme
+ * ==> kept tiny and inline on purpose; the Zustand store takes over after hydration
+ */
 const themeInitializationScript = `
 try {
-  const stored = JSON.parse(localStorage.getItem("memoravoice-theme") || "null");
-  const preference = stored?.state?.theme || "system";
-  const resolved = preference === "system"
+  var stored = JSON.parse(localStorage.getItem("memoravoice-theme") || "null");
+  var preference = (stored && stored.state && stored.state.theme) || "system";
+  var resolved = preference === "system"
     ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
     : preference;
   document.documentElement.dataset.theme = resolved;
   document.documentElement.classList.toggle("dark", resolved === "dark");
   document.documentElement.style.colorScheme = resolved;
-} catch {}
+} catch (error) {}
 `;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -155,7 +136,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
       </head>
       <body className="min-h-dvh antialiased">
-        <JsonLd data={memoraVoiceJsonLd} />
         <ThemeHydrator />
         <PwaProvider>
           <NetworkStatus />

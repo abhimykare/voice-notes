@@ -20,8 +20,6 @@ export interface MemoryEntry {
   location: string;
   recordedAt: string;
   recordedAtISO?: string;
-  duration: string;
   emotionTags?: readonly string[];
-  featured?: boolean;
   localOnly?: boolean;
 }

@@ -175,7 +175,7 @@ export function MemoryTimeline({ memories }: MemoryTimelineProps) {
         </p>
         {query || mood !== "all" ? (
           <button
-            className="min-h-9 rounded-lg px-3 text-xs font-semibold text-accent hover:bg-accent-soft"
+            className="min-h-11 rounded-lg px-3 text-xs font-semibold text-accent hover:bg-accent-soft"
             onClick={() => {
               setQuery("");
               setMood("all");
@@ -190,7 +190,7 @@ export function MemoryTimeline({ memories }: MemoryTimelineProps) {
       {view === "list" ? (
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           {visibleMemories.map((memory) => (
-            <MemoryCard key={memory.id} memory={memory} />
+            <MemoryCard headingLevel="h2" key={memory.id} memory={memory} />
           ))}
         </div>
       ) : (

@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
 import { AuthCard } from "@/features/auth";
+import { getAuthProviderAvailability } from "@/lib/auth/provider-availability";
+import { getServerSession } from "@/lib/auth/session";
+import { safeCallbackPath } from "@/lib/auth/callback-path";
 
 export const metadata: Metadata = {
   title: "Sign in",
@@ -10,11 +14,20 @@ export const metadata: Metadata = {
 
 export default async function SignInPage({
   searchParams,
-}: {
-  searchParams: Promise<{ next?: string }>;
-}) {
+}: PageProps<"/sign-in">) {
   const { next } = await searchParams;
-  const callbackURL = next?.startsWith("/") && !next.startsWith("//") ? next : "/app";
+  const callbackURL = safeCallbackPath(next);
+  const session = await getServerSession();
 
-  return <AuthCard callbackURL={callbackURL} initialMode="login" />;
+  if (session) {
+    redirect(callbackURL);
+  }
+
+  return (
+    <AuthCard
+      callbackURL={callbackURL}
+      initialMode="login"
+      providers={getAuthProviderAvailability()}
+    />
+  );
 }

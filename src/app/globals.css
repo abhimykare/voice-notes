@@ -244,6 +244,26 @@ button:disabled {
   padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
 }
 
+/* ==> lightweight entrance animation for server-rendered marketing sections; no JavaScript required */
+/* ==> transform-only so the hero text and image stay valid LCP candidates from the first paint */
+@keyframes reveal-up {
+  from {
+    transform: translateY(14px);
+  }
+
+  to {
+    transform: translateY(0);
+  }
+}
+
+.reveal {
+  animation: reveal-up 0.55s ease-out both;
+}
+
+.reveal-delay {
+  animation-delay: 0.08s;
+}
+
 .hide-scrollbar {
   scrollbar-width: none;
 }

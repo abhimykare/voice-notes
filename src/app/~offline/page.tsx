@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Offline | MemoraVoice AI",
+  title: "Offline",
   description:
     "Reconnect to access your private journal, or explore the cached MemoraVoice AI demo.",
   robots: {
@@ -27,7 +27,7 @@ export default function OfflinePage() {
             />
           ))}
         </div>
-        <p className="mt-7 text-sm font-semibold uppercase tracking-[0.18em] text-accent">
+        <p className="mt-7 text-sm font-semibold tracking-[0.18em] text-accent uppercase">
           A quiet moment
         </p>
         <h1 className="display-heading mt-3 text-3xl font-semibold sm:text-4xl">
@@ -39,7 +39,7 @@ export default function OfflinePage() {
           after you reconnect.
         </p>
         <Link
-          className="mt-8 inline-flex min-h-12 items-center justify-center rounded-xl bg-accent px-6 font-semibold text-accent-contrast transition hover:bg-accent-strong focus-visible:outline-none"
+          className="mt-8 inline-flex min-h-12 items-center justify-center rounded-xl bg-accent px-6 font-semibold text-accent-contrast transition hover:bg-accent-strong"
           href="/offline-memories"
         >
           Open offline memories

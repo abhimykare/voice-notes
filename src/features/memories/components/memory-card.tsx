@@ -21,9 +21,15 @@ import type { MemoryEntry } from "@/features/memories/types";
 interface MemoryCardProps {
   memory: MemoryEntry;
   compact?: boolean;
+  /** ==> lets the parent keep a valid heading outline (h2 directly under a page h1, h3 under a section h2) */
+  headingLevel?: "h2" | "h3";
 }
 
-export function MemoryCard({ memory, compact = false }: MemoryCardProps) {
+export function MemoryCard({
+  memory,
+  compact = false,
+  headingLevel: Heading = "h3",
+}: MemoryCardProps) {
   const pathname = usePathname();
   const [expanded, setExpanded] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -149,7 +155,7 @@ export function MemoryCard({ memory, compact = false }: MemoryCardProps) {
           </div>
         </div>
 
-        <h3 className="display-heading mt-5 max-w-xl text-xl leading-tight font-semibold text-foreground sm:text-[1.35rem]">
+        <Heading className="display-heading mt-5 max-w-xl text-xl leading-tight font-semibold text-foreground sm:text-[1.35rem]">
           {memory.localOnly ? (
             memory.title
           ) : (
@@ -157,7 +163,7 @@ export function MemoryCard({ memory, compact = false }: MemoryCardProps) {
               {memory.title}
             </Link>
           )}
-        </h3>
+        </Heading>
         <p className="mt-3 text-sm leading-6 text-muted sm:text-[0.9375rem]">
           {memory.summary}
         </p>
@@ -199,10 +205,8 @@ export function MemoryCard({ memory, compact = false }: MemoryCardProps) {
 
         <div className="mt-6 flex items-center justify-between gap-3 border-t border-border/60 pt-4">
           <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-muted">
-            <MapPin className="shrink-0" size={14} />
+            <MapPin aria-hidden="true" className="shrink-0" size={14} />
             <span className="truncate">{memory.location}</span>
-            <span aria-hidden="true">·</span>
-            <span>{memory.duration}</span>
           </div>
           <div className="flex items-center gap-1">
             <button

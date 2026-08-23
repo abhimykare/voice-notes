@@ -15,6 +15,7 @@ import {
 import { motion } from "motion/react";
 import { MemoryIllustration } from "@/components/illustrations/memory-illustration";
 import { MemoryCard } from "@/features/memories";
+import { computeDayStreak } from "@/features/memories/insights";
 import type { MemoryEntry } from "@/features/memories/types";
 
 interface DashboardHomeProps {
@@ -40,13 +41,14 @@ export function DashboardHome({
   const [isSpeaking, setIsSpeaking] = useState(false);
   const greeting = useSyncExternalStore(subscribeToClock, getGreeting, () => "Welcome back");
   const featuredMemory = memories[0];
+  const dayStreak = computeDayStreak(memories);
   const stats = [
     {
       accent: "text-[#c9634e]",
       icon: Flame,
       label: "Day streak",
       surface: "bg-[#fbe8df] dark:bg-[#4a2c27]",
-      value: memories.length > 0 ? "1" : "0",
+      value: String(dayStreak),
     },
     {
       accent: "text-accent",
@@ -180,7 +182,7 @@ export function DashboardHome({
               <Heart size={21} />
             </span>
             <div>
-              <p className="text-[0.64rem] font-bold tracking-[0.13em] text-muted uppercase">A memory to revisit</p>
+              <p className="text-[0.64rem] font-bold tracking-[0.13em] text-muted-strong uppercase">A memory to revisit</p>
               <h2 className="display-heading mt-2 text-xl font-semibold">{featuredMemory.title}</h2>
               <p className="mt-2 max-w-xl text-sm leading-6 text-muted-strong">{featuredMemory.summary}</p>
             </div>

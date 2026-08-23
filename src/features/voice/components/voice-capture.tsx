@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { moodStyles } from "@/features/memories/data";
 import { useVoiceCapture } from "@/features/voice/hooks/use-voice-capture";
 import type {
   VoiceDraft,
@@ -337,9 +338,11 @@ export function VoiceCapture({
               </label>
 
               <div className="mt-5 flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1.5 text-xs font-semibold text-accent">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${moodStyles[capture.draft.mood].className}`}
+                >
                   <Sparkles size={13} />
-                  Reflective
+                  {moodStyles[capture.draft.mood].label}
                 </span>
                 {capture.draft.tags.map((tag) => (
                   <span
