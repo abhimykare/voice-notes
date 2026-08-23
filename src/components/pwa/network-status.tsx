@@ -30,7 +30,7 @@ export function NetworkStatus() {
       aria-live="polite"
     >
       <WifiOff className="shrink-0" size={16} />
-      You&apos;re offline. The demo remains available and new drafts can queue locally.
+      You’re offline. The demo remains available and new drafts can queue locally.
     </div>
   );
 }

@@ -3,27 +3,27 @@
 import {
   AlertCircle,
   ArrowLeft,
+  BookOpen,
   Check,
-  Headphones,
+  CloudOff,
   Languages,
   LoaderCircle,
   LocateFixed,
   Mic,
+  NotebookPen,
   RotateCcw,
   ShieldCheck,
   Sparkles,
   Square,
-  WandSparkles,
   X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { moodStyles } from "@/features/memories/data";
+
+import { MemoryIllustration } from "@/components/illustrations/memory-illustration";
+import { Loader, VoiceWaveLoader } from "@/components/ui/loader";
+import { DiaryPageView } from "@/features/memories/components/diary-page-view";
 import { useVoiceCapture } from "@/features/voice/hooks/use-voice-capture";
-import type {
-  VoiceDraft,
-  VoiceLanguage,
-  VoiceSaveOutcome,
-} from "@/features/voice/types";
+import type { VoiceLanguage, VoiceSaveOutcome } from "@/features/voice/types";
 
 const languages: readonly VoiceLanguage[] = [
   { label: "English (India)", value: "en-IN" },
@@ -34,10 +34,16 @@ const languages: readonly VoiceLanguage[] = [
   { label: "Deutsch", value: "de-DE" },
 ];
 
+const writingSteps = [
+  "Reading what you said",
+  "Writing it into your diary",
+  "Adding it to today's page",
+] as const;
+
 interface VoiceCaptureProps {
   demo?: boolean;
   onClose?: () => void;
-  onSaved?: (draft: VoiceDraft, outcome: VoiceSaveOutcome) => void;
+  onSaved?: (outcome: VoiceSaveOutcome) => void;
   queueScope: string;
 }
 
@@ -54,22 +60,20 @@ export function VoiceCapture({
   queueScope,
 }: VoiceCaptureProps) {
   const capture = useVoiceCapture(queueScope, demo);
+  const isBusy = capture.status === "writing";
 
-  const finishSave = async () => {
-    const savedDraft = capture.draft;
-    const outcome = await capture.save();
-
-    if (savedDraft && outcome) {
-      window.setTimeout(() => onSaved?.(savedDraft, outcome), 1050);
-    }
+  // ==> writing keeps the speaker on the saved page so they can read what was written; Done closes it
+  const writeTypedEntry = () => {
+    void capture.save();
   };
 
   return (
     <div className="relative flex min-h-[min(760px,calc(100dvh-1rem-env(safe-area-inset-top)-env(safe-area-inset-bottom)))] w-full flex-col overflow-hidden rounded-3xl border border-border bg-surface shadow-float sm:min-h-[720px]">
       <header className="relative z-10 flex min-h-16 items-center justify-between border-b border-border/50 px-4 sm:px-6">
         <button
-          aria-label="Close voice capture"
-          className="grid size-11 place-items-center rounded-xl text-muted transition hover:bg-surface-muted hover:text-foreground"
+          aria-label={capture.status === "saved" ? "Close diary entry" : "Close voice capture"}
+          className="grid size-11 place-items-center rounded-xl text-muted transition hover:bg-surface-muted hover:text-foreground disabled:opacity-40"
+          disabled={isBusy}
           onClick={onClose}
           type="button"
         >
@@ -77,14 +81,14 @@ export function VoiceCapture({
         </button>
         <div className="flex items-center gap-2 text-sm font-semibold">
           <span className="grid size-7 place-items-center rounded-lg bg-accent text-accent-contrast">
-            <Mic size={14} />
+            <NotebookPen size={14} />
           </span>
-          New memory
+          {capture.status === "saved" ? "Today's diary" : "New entry"}
         </div>
         <div className="flex h-11 min-w-11 items-center justify-end">
           {capture.status === "listening" ? (
-            <span className="inline-flex items-center gap-2 rounded-lg bg-red-500/10 px-3 py-1.5 text-xs font-bold text-red-500">
-              <span className="size-2 animate-pulse rounded-full bg-red-500" />
+            <span className="inline-flex items-center gap-2 rounded-lg bg-red-500/10 px-3 py-1.5 text-xs font-bold text-red-600 dark:text-red-400">
+              <span className="size-2 animate-pulse rounded-full bg-current" />
               REC
             </span>
           ) : null}
@@ -100,15 +104,21 @@ export function VoiceCapture({
             initial={{ opacity: 0, y: 12 }}
             key="idle"
           >
-            <span className="inline-flex items-center gap-2 rounded-full border border-accent/20 bg-accent-soft px-3 py-1.5 text-xs font-bold text-accent">
+            <MemoryIllustration
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-44 w-full object-cover opacity-15 [mask-image:linear-gradient(to_bottom,black,transparent)]"
+              variant="microphone"
+            />
+            <span className="relative inline-flex items-center gap-2 rounded-full border border-accent/20 bg-accent-soft px-3 py-1.5 text-xs font-bold text-accent">
               <Sparkles size={14} />
-              Private voice capture
+              Speak your diary
             </span>
             <h2 className="display-heading mt-6 max-w-lg text-3xl leading-tight font-semibold text-foreground sm:text-5xl">
-              What would you like to remember?
+              What happened today?
             </h2>
             <p className="mt-4 max-w-md text-sm leading-7 text-muted sm:text-base">
-              Speak naturally. Pauses are welcome, and you can edit every word before saving.
+              Say it the way you would tell a friend. MemoraVoice writes it into
+              today’s diary page for you.
             </p>
 
             <motion.button
@@ -139,10 +149,10 @@ export function VoiceCapture({
                 ))}
               </select>
             </label>
-            <div className="mt-6 flex items-center gap-2 text-xs text-muted">
+            <p className="mt-6 flex items-center gap-2 text-xs text-muted">
               <ShieldCheck size={15} />
-              Audio stays on this device. When online, the transcript is sent to Gemini after you stop.
-            </div>
+              Your audio stays on this device. Only the words are written up.
+            </p>
           </motion.div>
         ) : null}
 
@@ -158,7 +168,7 @@ export function VoiceCapture({
             </span>
             <h2 className="mt-6 text-2xl font-semibold tracking-[-0.04em]">Allow microphone access</h2>
             <p className="mt-3 max-w-sm text-sm leading-6 text-muted">
-              Your browser will ask once so MemoraVoice can hear and record this moment.
+              Your browser will ask once so MemoraVoice can hear this entry.
             </p>
           </motion.div>
         ) : null}
@@ -198,7 +208,7 @@ export function VoiceCapture({
                   Live transcript
                 </span>
                 {capture.confidence ? (
-                  <span className="rounded-lg bg-emerald-500/10 px-2.5 py-1 text-[0.6875rem] font-bold text-emerald-600">
+                  <span className="rounded-lg bg-emerald-500/10 px-2.5 py-1 text-[0.6875rem] font-bold text-emerald-700 dark:text-emerald-300">
                     {Math.round(capture.confidence * 100)}% clear
                   </span>
                 ) : null}
@@ -210,12 +220,12 @@ export function VoiceCapture({
                 </span>
               </p>
               {!capture.speechSupported ? (
-                <p className="mt-4 text-xs leading-5 text-amber-700">
-                  Live transcription is unavailable here. Your audio is still recording and can be edited afterward.
+                <p className="mt-4 text-xs leading-5 text-amber-700 dark:text-amber-300">
+                  Live transcription is unavailable here. Your audio is still recording and you can type instead afterwards.
                 </p>
               ) : null}
               {capture.error ? (
-                <p className="mt-4 text-xs leading-5 text-amber-700">{capture.error}</p>
+                <p className="mt-4 text-xs leading-5 text-amber-700 dark:text-amber-300">{capture.error}</p>
               ) : null}
             </div>
 
@@ -234,37 +244,43 @@ export function VoiceCapture({
           </motion.div>
         ) : null}
 
-        {capture.status === "processing" ? (
+        {capture.status === "writing" ? (
           <motion.div
             animate={{ opacity: 1 }}
+            aria-busy="true"
             className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 text-center"
             initial={{ opacity: 0 }}
-            key="processing"
+            key="writing"
+            role="status"
           >
-            <div className="relative grid size-28 place-items-center rounded-full bg-accent-soft text-accent">
-              <LoaderCircle className="animate-spin" size={42} strokeWidth={1.6} />
-              <WandSparkles className="absolute" size={22} />
+            <div className="relative grid size-28 place-items-center">
+              <Loader className="absolute inset-0 m-auto" size="lg" />
+              <BookOpen className="text-accent" size={30} />
             </div>
-            <h2 className="mt-7 text-2xl font-semibold tracking-[-0.045em]">Shaping your memory</h2>
+            <h2 className="display-heading mt-7 text-2xl font-semibold sm:text-3xl">
+              Writing your diary
+            </h2>
             <p className="mt-3 max-w-sm text-sm leading-6 text-muted">
-              Refining the transcript, finding its feeling, and creating a gentle summary.
+              Turning what you said into today’s page. This usually takes a
+              few seconds.
             </p>
-            <div className="mt-7 flex flex-wrap justify-center gap-2">
-              {["Cleaning words", "Finding mood", "Writing summary"].map((step, index) => (
-                <motion.span
-                  animate={{ opacity: [0.45, 1, 0.45] }}
-                  className="rounded-full border border-border bg-[color:var(--surface)] px-3 py-1.5 text-xs font-medium text-muted-strong"
+            <ul className="mt-7 flex flex-col items-center gap-2">
+              {writingSteps.map((step, index) => (
+                <motion.li
+                  animate={{ opacity: [0.35, 1, 0.35] }}
+                  className="rounded-full border border-border bg-surface px-4 py-2 text-xs font-medium text-muted-strong"
                   key={step}
-                  transition={{ delay: index * 0.18, duration: 1.4, repeat: Infinity }}
+                  transition={{ delay: index * 0.35, duration: 1.8, repeat: Infinity }}
                 >
                   {step}
-                </motion.span>
+                </motion.li>
               ))}
-            </div>
+            </ul>
+            <VoiceWaveLoader className="mt-8 h-6 text-accent" />
           </motion.div>
         ) : null}
 
-        {capture.status === "review" && capture.draft ? (
+        {capture.status === "review" ? (
           <motion.div
             animate={{ opacity: 1, y: 0 }}
             className="relative z-10 flex-1 overflow-y-auto px-5 py-6 sm:px-8"
@@ -273,101 +289,62 @@ export function VoiceCapture({
           >
             <div className="mx-auto max-w-2xl">
               <div className="flex items-start gap-3 rounded-2xl bg-accent-soft/70 p-4">
-                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent text-white">
-                  <Sparkles size={17} />
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent text-accent-contrast">
+                  <NotebookPen size={17} />
                 </span>
                 <div>
-                  <p className="text-sm font-semibold text-foreground">Your memory is ready to review</p>
+                  <p className="text-sm font-semibold text-foreground">
+                    Type today’s entry instead
+                  </p>
                   <p className="mt-1 text-xs leading-5 text-muted">
-                    Nothing is saved until it feels true to you.
+                    We didn’t catch any words. Write it here and MemoraVoice
+                    will turn it into your diary page.
                   </p>
                 </div>
               </div>
 
-              {capture.draft.audioUrl ? (
-                <div className="mt-5 flex items-center gap-3 rounded-2xl border border-border bg-[color:var(--surface-muted)]/35 p-3">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-foreground text-background">
-                    <Headphones size={17} />
-                  </span>
-                  <audio className="h-10 min-w-0 flex-1" controls src={capture.draft.audioUrl}>
-                    <track kind="captions" />
-                  </audio>
-                </div>
-              ) : null}
-
               <label className="mt-6 block">
-                <span className="text-xs font-bold tracking-[0.12em] text-muted uppercase">Title</span>
-                <input
-                  className="mt-2 w-full border-b border-border bg-transparent pb-3 text-2xl font-semibold tracking-[-0.04em] text-foreground outline-none focus:border-accent sm:text-3xl"
-                  maxLength={140}
-                  onChange={(event) =>
-                    capture.setDraft({ ...capture.draft!, title: event.target.value })
-                  }
-                  value={capture.draft.title}
-                />
-              </label>
-
-              <label className="mt-6 block">
-                <span className="flex items-center gap-2 text-xs font-bold tracking-[0.12em] text-muted uppercase">
-                  <WandSparkles size={14} />
-                  Emotional summary
-                </span>
-                <textarea
-                  className="mt-2 min-h-24 w-full resize-none rounded-2xl border border-border bg-[color:var(--surface-muted)]/35 p-4 text-sm leading-6 text-foreground outline-none focus:border-accent"
-                  maxLength={1200}
-                  onChange={(event) =>
-                    capture.setDraft({ ...capture.draft!, summary: event.target.value })
-                  }
-                  value={capture.draft.summary}
-                />
-              </label>
-
-              <label className="mt-5 block">
                 <span className="text-xs font-bold tracking-[0.12em] text-muted uppercase">
-                  Transcript
+                  What happened?
                 </span>
                 <textarea
-                  className="mt-2 min-h-32 w-full resize-y rounded-2xl border border-border bg-transparent p-4 text-sm leading-7 text-foreground outline-none focus:border-accent"
-                  maxLength={30000}
+                  autoFocus
+                  className="mt-2 min-h-52 w-full resize-y rounded-2xl border border-border bg-surface-raised p-4 text-base leading-7 text-foreground outline-none focus:border-accent"
+                  maxLength={30_000}
                   onChange={(event) =>
-                    capture.setDraft({ ...capture.draft!, transcript: event.target.value })
+                    capture.setDraft(
+                      capture.draft
+                        ? { ...capture.draft, transcript: event.target.value }
+                        : capture.draft,
+                    )
                   }
-                  placeholder="Type what you want to remember…"
-                  value={capture.draft.transcript}
+                  placeholder="Tell your diary about your day…"
+                  value={capture.draft?.transcript ?? ""}
                 />
               </label>
 
               <div className="mt-5 flex flex-wrap items-center gap-2">
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${moodStyles[capture.draft.mood].className}`}
-                >
-                  <Sparkles size={13} />
-                  {moodStyles[capture.draft.mood].label}
-                </span>
-                {capture.draft.tags.map((tag) => (
-                  <span
-                    className="rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted-strong"
-                    key={tag}
-                  >
-                    {tag}
-                  </span>
-                ))}
                 <button
-                  className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-dashed border-accent/40 px-3 text-xs font-semibold text-accent"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-dashed border-accent/40 px-3.5 text-xs font-semibold text-accent"
                   onClick={capture.requestLocation}
                   type="button"
                 >
                   <LocateFixed size={13} />
-                  {capture.draft.location?.label ?? "Add location"}
+                  {capture.draft?.location?.label ?? "Add location"}
                 </button>
-                {capture.draft.location ? (
+                {capture.draft?.location ? (
                   <span className="text-[0.625rem] text-muted">
                     Place labels © OpenStreetMap contributors
                   </span>
                 ) : null}
               </div>
               {capture.error ? (
-                <p className="mt-3 text-xs leading-5 text-amber-700">{capture.error}</p>
+                <p
+                  aria-live="polite"
+                  className="mt-3 text-xs leading-5 text-amber-700 dark:text-amber-300"
+                >
+                  {capture.error}
+                </p>
               ) : null}
 
               <div className="mt-8 flex flex-col-reverse gap-3 border-t border-border/60 pt-5 sm:flex-row sm:justify-end">
@@ -377,18 +354,81 @@ export function VoiceCapture({
                   type="button"
                 >
                   <RotateCcw size={16} />
-                  Record again
+                  Record instead
                 </button>
                 <button
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-accent px-6 text-sm font-semibold text-accent-contrast shadow-[0_12px_28px_rgba(91,73,238,0.24)] transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-45"
-                  disabled={
-                    !capture.draft.title.trim() || !capture.draft.transcript.trim()
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-accent px-6 text-sm font-semibold text-accent-contrast shadow-sm transition hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-45"
+                  disabled={!capture.draft?.transcript.trim()}
+                  onClick={writeTypedEntry}
+                  type="button"
+                >
+                  <NotebookPen size={17} />
+                  Write my diary
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        ) : null}
+
+        {capture.status === "saved" ? (
+          <motion.div
+            animate={{ opacity: 1, y: 0 }}
+            className="relative z-10 flex-1 overflow-y-auto px-5 py-6 sm:px-8"
+            initial={{ opacity: 0, y: 10 }}
+            key="saved"
+          >
+            <div className="mx-auto max-w-2xl">
+              <div
+                aria-live="polite"
+                className={`flex items-start gap-3 rounded-2xl p-4 ${capture.queuedForSync ? "bg-amber-500/10" : "bg-emerald-500/10"}`}
+                role="status"
+              >
+                <span
+                  className={`grid size-9 shrink-0 place-items-center rounded-xl ${capture.queuedForSync ? "bg-amber-500/20 text-amber-700 dark:text-amber-300" : "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"}`}
+                >
+                  {capture.queuedForSync ? <CloudOff size={17} /> : <Check size={17} />}
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-foreground">
+                    {capture.queuedForSync
+                      ? "Saved on this device"
+                      : capture.merged
+                        ? "Added to today's page"
+                        : "Today's page is started"}
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-muted">
+                    {capture.queuedForSync
+                      ? capture.error ??
+                        "It will be written into your diary as soon as you are back online."
+                      : capture.merged
+                        ? "Your new entry was merged into the diary you already wrote today."
+                        : "This is the first entry of the day. Anything you add later joins the same page."}
+                  </p>
+                </div>
+              </div>
+
+              {capture.page ? (
+                <DiaryPageView className="mt-6" page={capture.page} />
+              ) : null}
+
+              <div className="mt-8 flex flex-col-reverse gap-3 border-t border-border/60 pt-5 sm:flex-row sm:justify-end">
+                <button
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-border px-5 text-sm font-semibold text-muted-strong transition hover:bg-surface-muted"
+                  onClick={capture.reset}
+                  type="button"
+                >
+                  <Mic size={16} />
+                  Add another entry
+                </button>
+                <button
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-accent px-6 text-sm font-semibold text-accent-contrast shadow-sm transition hover:bg-accent-strong"
+                  onClick={() =>
+                    onSaved?.(capture.queuedForSync ? "queued" : "stored")
                   }
-                  onClick={() => void finishSave()}
                   type="button"
                 >
                   <Check size={17} />
-                  Save this memory
+                  Done
                 </button>
               </div>
             </div>
@@ -402,7 +442,7 @@ export function VoiceCapture({
             initial={{ opacity: 0, y: 10 }}
             key="error"
           >
-            <span className="grid size-24 place-items-center rounded-full bg-amber-50 text-amber-600">
+            <span className="grid size-24 place-items-center rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-300">
               <AlertCircle size={36} strokeWidth={1.7} />
             </span>
             <h2 className="mt-6 text-2xl font-semibold tracking-[-0.04em]">We couldn’t hear you yet</h2>
@@ -412,7 +452,7 @@ export function VoiceCapture({
               onClick={() => void capture.start()}
               type="button"
             >
-              <Mic size={17} />
+              {capture.status === "error" ? <Mic size={17} /> : <LoaderCircle className="animate-spin" size={17} />}
               Try again
             </button>
             <button
@@ -422,36 +462,6 @@ export function VoiceCapture({
             >
               Type instead
             </button>
-          </motion.div>
-        ) : null}
-
-        {capture.status === "saved" ? (
-          <motion.div
-            animate={{ opacity: 1, scale: 1 }}
-            className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 text-center"
-            initial={{ opacity: 0, scale: 0.96 }}
-            key="saved"
-          >
-            <motion.span
-              animate={{ scale: [0.8, 1.08, 1] }}
-              className="grid size-24 place-items-center rounded-full bg-emerald-100 text-emerald-700"
-            >
-              <Check size={38} />
-            </motion.span>
-            <h2 className="mt-6 text-3xl font-semibold tracking-[-0.05em]">
-              {demo
-                ? "Saved in this demo"
-                : capture.queuedForSync
-                  ? "Saved on this device"
-                  : "Memory held safely"}
-            </h2>
-            <p className="mt-3 max-w-sm text-sm leading-6 text-muted">
-              {demo
-                ? "This local copy stays with the demo on this device and is included in your data exports."
-                : capture.queuedForSync
-                  ? "It will sync into your private story automatically when the connection and account service are ready."
-                  : "It is now part of your story and ready whenever you want to return."}
-            </p>
           </motion.div>
         ) : null}
       </AnimatePresence>

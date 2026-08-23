@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CloudUpload } from "lucide-react";
 import {
   readOfflineVoiceQueue,
-  toMemoryCreateInput,
+  toDiaryEntryInput,
   writeOfflineVoiceQueue,
 } from "@/features/voice/offline-queue";
 
@@ -36,9 +36,9 @@ export function OfflineQueueSync({ onSynced, queueScope }: OfflineQueueSyncProps
       const item = queue[index];
 
       try {
-        const response = await fetch("/api/memories", {
+        const response = await fetch("/api/diary", {
           body: JSON.stringify({
-            ...toMemoryCreateInput(item),
+            ...toDiaryEntryInput(item),
             clientRequestId: item.queueId,
           }),
           headers: { "Content-Type": "application/json" },
@@ -91,7 +91,7 @@ export function OfflineQueueSync({ onSynced, queueScope }: OfflineQueueSyncProps
       role="status"
     >
       <CloudUpload size={16} />
-      {syncedCount} {syncedCount === 1 ? "memory" : "memories"} synced
+      {syncedCount} {syncedCount === 1 ? "entry" : "entries"} written to your diary
     </div>
   );
 }

@@ -85,7 +85,9 @@ test("shows mobile microphone permission recovery without losing typed capture",
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
   await page.getByRole("button", { name: "Type instead" }).click();
-  await expect(page.getByLabel("Transcript")).toBeEditable();
+  await expect(
+    page.getByPlaceholder("Tell your diary about your day…"),
+  ).toBeEditable();
 });
 
 test("blocks device access before prompting in an insecure context", async ({
@@ -289,10 +291,10 @@ test("keeps the bottom bar usable inside a narrow safe viewport", async ({
     .toBeCloseTo(34, 0);
 
   await navigation
-    .getByRole("button", { name: "Capture a new voice memory" })
+    .getByRole("button", { name: "Record a new diary entry" })
     .click();
   const dialog = page.getByRole("dialog", {
-    name: "Capture a new voice memory",
+    name: "Record a diary entry",
   });
   await expect(dialog).toBeVisible();
 

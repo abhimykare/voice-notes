@@ -214,7 +214,7 @@ export function LandingPage() {
               className="display-heading mt-4 text-4xl leading-[1.05] font-semibold sm:text-5xl"
               id="features-title"
             >
-              Everything a voice journal needs, nothing it doesn&apos;t.
+              Everything a voice journal needs, nothing it doesn’t.
             </h2>
           </div>
           <ul className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

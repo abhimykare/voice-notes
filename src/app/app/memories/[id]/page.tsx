@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
+import { DiaryDayPager } from "@/features/memories/components/diary-day-pager";
 import { MemoryDetail } from "@/features/memories";
 import type { MemoryEntry } from "@/features/memories/types";
 import { ApiError } from "@/lib/api/errors";
 import { getServerSession } from "@/lib/auth/session";
-import { getMemory } from "@/lib/memories/repository";
+import { findAdjacentDiaryDays, getMemory } from "@/lib/memories/repository";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Private memory",
+  title: "Your diary page",
   robots: { index: false, follow: false },
 };
 
@@ -30,8 +31,10 @@ export default async function PrivateMemoryPage({
   try {
     const memory = await getMemory(session.user.id, id);
     entry = {
+      diaryDate: memory.diaryDate,
       emotionTags: memory.emotionTags,
       id: memory.id,
+      sections: memory.sections,
       location: memory.location?.label || "Private location",
       mood: memory.mood,
       recordedAt: new Intl.DateTimeFormat("en-IN", {
@@ -51,5 +54,13 @@ export default async function PrivateMemoryPage({
     throw error;
   }
 
-  return <MemoryDetail backHref="/app?view=memories" memory={entry} mutable />;
+  const adjacent = entry.diaryDate
+    ? await findAdjacentDiaryDays(session.user.id, entry.diaryDate)
+    : {};
+
+  return (
+    <MemoryDetail backHref="/app?view=memories" memory={entry} mutable>
+      <DiaryDayPager adjacent={adjacent} />
+    </MemoryDetail>
+  );
 }

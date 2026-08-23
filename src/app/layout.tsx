@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { DM_Sans, Space_Grotesk } from "next/font/google";
 
+import { InstallPrompt } from "@/components/pwa/install-prompt";
 import { NetworkStatus } from "@/components/pwa/network-status";
 import { PwaProvider } from "@/components/pwa/pwa-provider";
 import { siteConfig } from "@/config/site";
@@ -140,6 +141,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <PwaProvider>
           <NetworkStatus />
           {children}
+          <InstallPrompt />
         </PwaProvider>
       </body>
     </html>

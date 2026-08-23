@@ -1,3 +1,4 @@
+import { localDiaryDate, localTimeLabel } from "@/features/voice/diary-time";
 import type { VoiceDraft } from "@/features/voice/types";
 
 export function offlineVoiceQueueKey(scope: string) {
@@ -9,10 +10,6 @@ export interface QueuedVoiceDraft extends VoiceDraft {
   queuedAt: string;
 }
 
-function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === "string");
-}
-
 function isQueuedVoiceDraft(value: unknown): value is QueuedVoiceDraft {
   if (!value || typeof value !== "object") {
     return false;
@@ -21,16 +18,10 @@ function isQueuedVoiceDraft(value: unknown): value is QueuedVoiceDraft {
   const candidate = value as Partial<QueuedVoiceDraft>;
   return (
     typeof candidate.language === "string" &&
-    typeof candidate.mood === "string" &&
-    typeof candidate.processingStatus === "string" &&
-    typeof candidate.rawTranscript === "string" &&
     typeof candidate.queuedAt === "string" &&
     typeof candidate.recordedAt === "string" &&
-    typeof candidate.summary === "string" &&
-    isStringArray(candidate.emotionTags) &&
-    isStringArray(candidate.tags) &&
-    typeof candidate.title === "string" &&
-    typeof candidate.transcript === "string"
+    typeof candidate.transcript === "string" &&
+    candidate.transcript.trim().length > 0
   );
 }
 
@@ -93,19 +84,21 @@ export function enqueueOfflineVoiceDraft(
   return queuedDraft;
 }
 
-export function toMemoryCreateInput(draft: VoiceDraft) {
+/**
+ * ==> the payload POST /api/diary expects for one spoken session
+ * ==> the day and clock label are taken from when the words were spoken, not from when the queue drains
+ */
+export function toDiaryEntryInput(draft: VoiceDraft) {
+  const recordedAt = new Date(draft.recordedAt);
+  const spokenAt = Number.isNaN(recordedAt.getTime()) ? new Date() : recordedAt;
+
   return {
-    confidence: draft.confidence,
-    emotionTags: draft.emotionTags.slice(0, 8),
+    diaryDate: draft.diaryDate || localDiaryDate(spokenAt),
     language: draft.language,
     location: draft.location,
-    mood: draft.mood,
-    processingStatus: draft.processingStatus,
-    rawTranscript: draft.rawTranscript,
-    recordedAt: draft.recordedAt,
-    refinedTranscript: draft.transcript,
-    summary: draft.summary,
-    tags: draft.tags.slice(0, 12),
-    title: draft.title,
+    recordedAt: spokenAt.toISOString(),
+    timeLabel: draft.timeLabel || localTimeLabel(spokenAt),
+    tone: draft.tone,
+    transcript: draft.transcript.trim(),
   };
 }

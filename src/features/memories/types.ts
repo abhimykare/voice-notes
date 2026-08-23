@@ -22,4 +22,8 @@ export interface MemoryEntry {
   recordedAtISO?: string;
   emotionTags?: readonly string[];
   localOnly?: boolean;
+  /** ==> the speaker's local day for a diary page, as YYYY-MM-DD */
+  diaryDate?: string;
+  /** ==> one section per spoken session, in clock order */
+  sections?: readonly { body: string; partOfDay: string; timeLabel: string }[];
 }
