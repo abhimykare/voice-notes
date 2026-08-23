@@ -1,5 +1,6 @@
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { betterAuth } from "better-auth";
+import { isAPIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { magicLink } from "better-auth/plugins";
 
@@ -100,6 +101,26 @@ function createAuthInstance({
     advanced: {
       cookiePrefix: "memoravoice",
       useSecureCookies: baseURL.startsWith("https://"),
+    },
+    onAPIError: {
+      // ==> expected API errors (wrong password, rate limits) stay quiet; unexpected failures such as a
+      // ==> rejected MongoDB connection are logged by name so the cause is visible in the deployment logs
+      onError(error) {
+        if (isAPIError(error)) {
+          return;
+        }
+
+        const name =
+          error && typeof error === "object" && "name" in error
+            ? String(error.name)
+            : "Error";
+        const message =
+          error && typeof error === "object" && "message" in error
+            ? String(error.message)
+            : String(error);
+
+        console.error(`[auth] ${name}: ${message}`);
+      },
     },
     plugins: [
       // ==> the magic-link endpoints only exist when email delivery is actually configured
