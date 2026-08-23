@@ -11,7 +11,6 @@ export interface DeviceReadiness {
   location: CapabilityAccess;
   microphone: CapabilityAccess;
   network: "offline" | "online";
-  notifications: "not-available";
   offlineShell: "preparing" | "ready" | "unsupported";
   secureContext: boolean;
 }
@@ -90,7 +89,6 @@ export async function readDeviceReadiness(): Promise<DeviceReadiness> {
     location,
     microphone,
     network: navigator.onLine ? "online" : "offline",
-    notifications: "not-available",
     offlineShell,
     secureContext,
   };

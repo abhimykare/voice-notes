@@ -1,8 +1,6 @@
 "use client";
 
 import {
-  CheckCircle2,
-  CircleHelp,
   CloudOff,
   Download,
   LocateFixed,
@@ -129,13 +127,6 @@ export function DeviceReadinessCard() {
           icon={readiness.appMode === "standalone" ? Smartphone : Download}
           label="App mode"
           status={readiness.appMode === "standalone" ? "Installed" : "Browser"}
-        />
-        <ReadinessRow
-          detail="Push reminders are not enabled yet, so the app will not show surprise prompts."
-          icon={readiness.notifications === "not-available" ? CircleHelp : CheckCircle2}
-          label="Reminders"
-          status="Not available yet"
-          tone="text-muted"
         />
       </div>
     </section>

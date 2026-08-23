@@ -30,7 +30,6 @@ export default async function PrivateMemoryPage({
   try {
     const memory = await getMemory(session.user.id, id);
     entry = {
-      duration: memory.audioUrl ? "Original audio" : "Voice memory",
       emotionTags: memory.emotionTags,
       id: memory.id,
       location: memory.location?.label || "Private location",
@@ -42,9 +41,8 @@ export default async function PrivateMemoryPage({
       summary: memory.summary,
       tags: memory.tags,
       title: memory.title,
-      transcript: memory.refinedTranscript,
+      transcript: memory.refinedTranscript || memory.rawTranscript,
     };
-
   } catch (error) {
     if (error instanceof ApiError && error.code === "MEMORY_NOT_FOUND") {
       notFound();

@@ -4,7 +4,18 @@ import { nextCookies } from "better-auth/next-js";
 import { magicLink } from "better-auth/plugins";
 
 import { ApiError } from "@/lib/api/errors";
+import {
+  type GoogleCredentials,
+  type MagicLinkConfiguration,
+  readGoogleCredentials,
+  readMagicLinkConfiguration,
+} from "@/lib/auth/provider-availability";
 import { getMongoClient } from "@/lib/db/mongodb";
+
+export {
+  type AuthProviderAvailability,
+  getAuthProviderAvailability,
+} from "@/lib/auth/provider-availability";
 
 const productionUrl = "https://memoravoiceai.vercel.app";
 
@@ -12,41 +23,13 @@ interface CreateAuthOptions {
   baseURL: string;
   client: ReturnType<typeof getMongoClient>;
   dbName: string;
-  googleClientId?: string;
-  googleClientSecret?: string;
+  google?: GoogleCredentials;
+  magicLink?: MagicLinkConfiguration;
   secret: string;
 }
 
-function createAuthInstance({
-  baseURL,
-  client,
-  dbName,
-  googleClientId,
-  googleClientSecret,
-  secret,
-}: CreateAuthOptions) {
-  const developmentOrigins =
-    process.env.NODE_ENV === "production"
-      ? []
-      : ["http://localhost:3000", "http://127.0.0.1:3000"];
-  const sendMagicLink = async ({
-    email,
-    url,
-  }: {
-    email: string;
-    url: string;
-  }) => {
-    const apiKey = process.env.RESEND_API_KEY?.trim();
-    const from = process.env.AUTH_EMAIL_FROM?.trim();
-
-    if (!apiKey || !from) {
-      throw new ApiError(
-        503,
-        "EMAIL_NOT_CONFIGURED",
-        "Magic-link email delivery is not configured.",
-      );
-    }
-
+function createMagicLinkSender({ apiKey, from }: MagicLinkConfiguration) {
+  return async ({ email, url }: { email: string; url: string }) => {
     const response = await fetch("https://api.resend.com/emails", {
       body: JSON.stringify({
         from,
@@ -62,9 +45,27 @@ function createAuthInstance({
     });
 
     if (!response.ok) {
-      throw new Error("Magic-link email delivery failed.");
+      throw new ApiError(
+        502,
+        "EMAIL_DELIVERY_FAILED",
+        "The sign-in email could not be sent right now.",
+      );
     }
   };
+}
+
+function createAuthInstance({
+  baseURL,
+  client,
+  dbName,
+  google,
+  magicLink: magicLinkConfiguration,
+  secret,
+}: CreateAuthOptions) {
+  const developmentOrigins =
+    process.env.NODE_ENV === "production"
+      ? []
+      : ["http://localhost:3000", "http://127.0.0.1:3000"];
 
   return betterAuth({
     appName: "MemoraVoice AI",
@@ -92,15 +93,7 @@ function createAuthInstance({
       expiresIn: 60 * 60 * 24 * 30,
       updateAge: 60 * 60 * 24,
     },
-    socialProviders:
-      googleClientId && googleClientSecret
-        ? {
-            google: {
-              clientId: googleClientId,
-              clientSecret: googleClientSecret,
-            },
-          }
-        : undefined,
+    socialProviders: google ? { google } : undefined,
     trustedOrigins: Array.from(
       new Set([baseURL, productionUrl, ...developmentOrigins]),
     ),
@@ -109,12 +102,17 @@ function createAuthInstance({
       useSecureCookies: baseURL.startsWith("https://"),
     },
     plugins: [
-      magicLink({
-        expiresIn: 10 * 60,
-        rateLimit: { max: 3, window: 60 },
-        sendMagicLink,
-        storeToken: "hashed",
-      }),
+      // ==> the magic-link endpoints only exist when email delivery is actually configured
+      ...(magicLinkConfiguration
+        ? [
+            magicLink({
+              expiresIn: 10 * 60,
+              rateLimit: { max: 3, window: 60 },
+              sendMagicLink: createMagicLinkSender(magicLinkConfiguration),
+              storeToken: "hashed",
+            }),
+          ]
+        : []),
       nextCookies(),
     ],
   });
@@ -149,24 +147,27 @@ export function getAuth() {
   const baseURL = process.env.BETTER_AUTH_URL?.trim();
 
   if (!secret || secret.length < 32 || !baseURL || !URL.canParse(baseURL)) {
+    // ==> the user-facing message stays generic; operators find the missing variables in the README
     throw new ApiError(
       503,
       "AUTH_NOT_CONFIGURED",
-      "Authentication needs a database, public URL, and a secret of at least 32 characters.",
+      "Sign-in is not available yet because the account service has not been configured.",
     );
   }
 
   const client = getMongoClient();
   const dbName = process.env.MONGODB_DB_NAME?.trim() || "memoravoice";
-  const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim();
-  const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+  const google = readGoogleCredentials();
+  const magicLinkConfiguration = readMagicLinkConfiguration();
   const signature = [
     process.env.MONGODB_URI,
     dbName,
     baseURL,
     secret,
-    googleClientId,
-    googleClientSecret,
+    google?.clientId,
+    google?.clientSecret,
+    magicLinkConfiguration?.apiKey,
+    magicLinkConfiguration?.from,
   ].join("|");
 
   if (authGlobal.memoravoiceAuth?.signature === signature) {
@@ -177,8 +178,8 @@ export function getAuth() {
     baseURL,
     client,
     dbName,
-    googleClientId,
-    googleClientSecret,
+    google,
+    magicLink: magicLinkConfiguration,
     secret,
   });
 

@@ -13,8 +13,6 @@ export const sampleMemories: readonly MemoryEntry[] = [
     location: "Home",
     recordedAt: "May 20, 2026, 8:42 AM",
     recordedAtISO: "2026-05-20T08:42:00.000Z",
-    duration: "1:24",
-    featured: true,
   },
   {
     id: "unexpected-call",
@@ -28,7 +26,6 @@ export const sampleMemories: readonly MemoryEntry[] = [
     location: "Bengaluru",
     recordedAt: "May 19, 2026, 7:18 PM",
     recordedAtISO: "2026-05-19T19:18:00.000Z",
-    duration: "2:08",
   },
   {
     id: "idea-on-the-walk",
@@ -42,7 +39,6 @@ export const sampleMemories: readonly MemoryEntry[] = [
     location: "Cubbon Park",
     recordedAt: "May 18, 6:05 PM",
     recordedAtISO: "2026-05-18T18:05:00.000Z",
-    duration: "1:46",
   },
   {
     id: "dinner-table",
@@ -56,7 +52,6 @@ export const sampleMemories: readonly MemoryEntry[] = [
     location: "Mysuru",
     recordedAt: "May 16, 9:12 PM",
     recordedAtISO: "2026-05-16T21:12:00.000Z",
-    duration: "3:11",
   },
   {
     id: "rainy-window",
@@ -70,7 +65,6 @@ export const sampleMemories: readonly MemoryEntry[] = [
     location: "Home",
     recordedAt: "May 14, 4:36 PM",
     recordedAtISO: "2026-05-14T16:36:00.000Z",
-    duration: "2:32",
   },
 ];
 
@@ -78,61 +72,51 @@ export const moodStyles = {
   calm: {
     label: "Calm",
     className: "bg-[#DDF4EA] text-[#276B58]",
-    gradient: "from-[#BFE9DD]/70 via-[#DFF7EE]/40 to-transparent",
     orb: "#66c7aa",
   },
   joyful: {
     label: "Joyful",
     className: "bg-[#FFF0C9] text-[#8A621E]",
-    gradient: "from-[#FFE0A3]/70 via-[#FFF4D8]/40 to-transparent",
     orb: "#f7b955",
   },
   grateful: {
     label: "Grateful",
     className: "bg-[#FCE3E9] text-[#9A475F]",
-    gradient: "from-[#F8C4D1]/70 via-[#FDE8ED]/40 to-transparent",
     orb: "#ef829f",
   },
   hopeful: {
     label: "Hopeful",
     className: "bg-[#EAE2FF] text-[#6544A6]",
-    gradient: "from-[#D8C8FF]/70 via-[#EEE8FF]/40 to-transparent",
     orb: "#9d7be8",
   },
   reflective: {
     label: "Reflective",
     className: "bg-[#DDEBFA] text-[#35658D]",
-    gradient: "from-[#C6DCF3]/70 via-[#E3EFFA]/40 to-transparent",
     orb: "#6fa5d2",
   },
   nostalgic: {
     label: "Nostalgic",
     className: "bg-[#F4E4D2] text-[#875E37]",
-    gradient: "from-[#EBC99D]/65 via-[#F8EAD9]/40 to-transparent",
     orb: "#d6a365",
   },
   sad: {
     label: "Tender",
     className: "bg-[#E3E8F5] text-[#536585]",
-    gradient: "from-[#C9D3EA]/65 via-[#E9EDF7]/40 to-transparent",
     orb: "#8197c1",
   },
   anxious: {
     label: "Uneasy",
     className: "bg-[#F6E4CF] text-[#8A6236]",
-    gradient: "from-[#EDC38F]/60 via-[#F9E9D7]/40 to-transparent",
     orb: "#d99b55",
   },
   angry: {
     label: "Intense",
     className: "bg-[#F8DEDD] text-[#9B494C]",
-    gradient: "from-[#F0B9B7]/60 via-[#F9E5E4]/40 to-transparent",
     orb: "#df767a",
   },
   neutral: {
     label: "Neutral",
     className: "bg-[#E9E6EB] text-[#655D69]",
-    gradient: "from-[#D7D1DB]/60 via-[#EFECF1]/40 to-transparent",
     orb: "#948a9b",
   },
 } as const;

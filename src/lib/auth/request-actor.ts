@@ -28,7 +28,11 @@ export async function requireRequestActor(
     return actor;
   }
 
-  if (process.env.MEMORAVOICE_DEMO_MODE === "true") {
+  // ==> the demo auth bypass is a local development aid and is never honored in production builds
+  if (
+    process.env.MEMORAVOICE_DEMO_MODE === "true" &&
+    process.env.NODE_ENV !== "production"
+  ) {
     return {
       mode: "demo",
       userId: "memoravoice-demo-user",

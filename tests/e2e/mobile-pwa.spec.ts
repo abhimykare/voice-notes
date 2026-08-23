@@ -183,7 +183,7 @@ test("checks PWA readiness without opening permission prompts", async ({
 
   await expect(page.getByRole("heading", { name: "Device access" })).toBeVisible();
   await expect(page.getByText("Ask when used", { exact: true })).toHaveCount(2);
-  await expect(page.getByText("Not available yet", { exact: true })).toBeVisible();
+  await expect(page.getByText("Not available yet", { exact: true })).toHaveCount(0);
   await expect
     .poll(() =>
       page.evaluate(() => ({

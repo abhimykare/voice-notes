@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
@@ -14,10 +15,40 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { MemoryIllustration } from "@/components/illustrations/memory-illustration";
-import { BrandMark } from "@/features/dashboard";
+import { BrandMark } from "@/features/dashboard/components/brand-mark";
 import { authClient } from "@/lib/auth/auth-client";
+import type { AuthProviderAvailability } from "@/lib/auth/provider-availability";
 
 type AuthMode = "login" | "register" | "magic-link";
+
+const noOptionalProviders: AuthProviderAvailability = {
+  google: false,
+  magicLink: false,
+};
+
+const genericAuthErrorMessage =
+  "Sign-in is unavailable right now. Please try again in a moment.";
+
+/**
+ * ==> Better Auth returns `{ message }`, while API failures may nest it; never show an empty alert
+ */
+function readAuthErrorMessage(error: unknown, fallback = genericAuthErrorMessage) {
+  if (!error || typeof error !== "object") {
+    return fallback;
+  }
+
+  const candidate = error as {
+    error?: { message?: unknown };
+    message?: unknown;
+    statusText?: unknown;
+  };
+  const message =
+    (typeof candidate.message === "string" && candidate.message) ||
+    (typeof candidate.error?.message === "string" && candidate.error.message) ||
+    (typeof candidate.statusText === "string" && candidate.statusText);
+
+  return message && message.trim() ? message : fallback;
+}
 
 function GoogleMark() {
   return (
@@ -34,15 +65,20 @@ interface AuthCardProps {
   callbackURL?: string;
   initialMode?: AuthMode;
   onAuthenticated?: () => void;
+  /** ==> which optional sign-in methods the server has configured; unconfigured ones are never rendered */
+  providers?: AuthProviderAvailability;
 }
 
 export function AuthCard({
   callbackURL = "/app",
   initialMode = "login",
   onAuthenticated,
+  providers = noOptionalProviders,
 }: AuthCardProps) {
   const router = useRouter();
-  const [mode, setMode] = useState<AuthMode>(initialMode);
+  const [mode, setMode] = useState<AuthMode>(
+    initialMode === "magic-link" && !providers.magicLink ? "login" : initialMode,
+  );
   const [showPassword, setShowPassword] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -76,7 +112,7 @@ export function AuthCard({
         });
 
         if (result.error) {
-          throw new Error(result.error.message);
+          throw new Error(readAuthErrorMessage(result.error));
         }
 
         setSubmitted(true);
@@ -98,16 +134,12 @@ export function AuthCard({
             });
 
       if (result.error) {
-        throw new Error(result.error.message);
+        throw new Error(readAuthErrorMessage(result.error));
       }
 
       finishAuthentication();
     } catch (authError) {
-      setError(
-        authError instanceof Error
-          ? authError.message
-          : "Sign-in is unavailable. Check the app configuration and try again.",
-      );
+      setError(readAuthErrorMessage(authError));
     } finally {
       setSubmitting(false);
     }
@@ -124,13 +156,19 @@ export function AuthCard({
       });
 
       if (result?.error) {
-        throw new Error(result.error.message);
+        throw new Error(
+          readAuthErrorMessage(
+            result.error,
+            "Google sign-in is unavailable right now. Please try again or use your email.",
+          ),
+        );
       }
     } catch (authError) {
       setError(
-        authError instanceof Error
-          ? authError.message
-          : "Google sign-in is unavailable. Check the OAuth configuration and try again.",
+        readAuthErrorMessage(
+          authError,
+          "Google sign-in is unavailable right now. Please try again or use your email.",
+        ),
       );
       setSubmitting(false);
     }
@@ -144,8 +182,13 @@ export function AuthCard({
 
   return (
     <div className="grid min-h-dvh bg-background text-foreground lg:grid-cols-[1.02fr_0.98fr]">
-      <section className="relative hidden border-r border-[#e5d8ca] bg-[#f7efe3] p-8 text-[#29262e] lg:flex lg:flex-col xl:p-12">
-        <BrandMark />
+      <aside
+        aria-label="About MemoraVoice"
+        className="relative hidden border-r border-[#e5d8ca] bg-[#f7efe3] p-8 text-[#29262e] lg:flex lg:flex-col xl:p-12"
+      >
+        <Link aria-label="MemoraVoice AI home" className="w-fit rounded-xl" href="/">
+          <BrandMark onLight />
+        </Link>
         <div className="relative mt-8 min-h-[300px] flex-1 overflow-hidden rounded-[2rem] border border-[#e5d5c5] bg-[#fbf1e2] xl:min-h-[360px]">
           <MemoryIllustration className="absolute inset-0 h-full w-full object-cover object-[66%_center]" />
         </div>
@@ -171,12 +214,16 @@ export function AuthCard({
             ))}
           </div>
         </div>
-      </section>
+      </aside>
 
       <main className="app-canvas relative flex items-center justify-center px-5 py-10 sm:px-8">
-        <div className="absolute top-5 left-5 lg:hidden">
+        <Link
+          aria-label="MemoraVoice AI home"
+          className="absolute top-5 left-5 rounded-xl lg:hidden"
+          href="/"
+        >
           <BrandMark />
-        </div>
+        </Link>
         <motion.div
           animate={{ opacity: 1, y: 0 }}
           className="mt-16 w-full max-w-md lg:mt-0"
@@ -220,22 +267,29 @@ export function AuthCard({
                     : "Your memories are right where you left them."}
                 </p>
 
-                <button
-                  className="mt-7 flex min-h-13 w-full items-center justify-center gap-3 rounded-xl border border-border bg-surface-raised text-sm font-semibold text-foreground shadow-sm transition hover:border-accent/35 hover:bg-surface"
-                  disabled={submitting}
-                  onClick={() => void signInWithGoogle()}
-                  type="button"
-                >
-                  <GoogleMark />
-                  Continue with Google
-                </button>
-                <div className="my-6 flex items-center gap-3 text-[0.6875rem] font-bold tracking-[0.12em] text-muted uppercase">
-                  <span className="h-px flex-1 bg-border" />
-                  or continue with email
-                  <span className="h-px flex-1 bg-border" />
-                </div>
+                {providers.google ? (
+                  <>
+                    <button
+                      className="mt-7 flex min-h-13 w-full items-center justify-center gap-3 rounded-xl border border-border bg-surface-raised text-sm font-semibold text-foreground shadow-sm transition hover:border-accent/35 hover:bg-surface"
+                      disabled={submitting}
+                      onClick={() => void signInWithGoogle()}
+                      type="button"
+                    >
+                      <GoogleMark />
+                      Continue with Google
+                    </button>
+                    <div
+                      aria-hidden="true"
+                      className="my-6 flex items-center gap-3 text-[0.6875rem] font-bold tracking-[0.12em] text-muted uppercase"
+                    >
+                      <span className="h-px flex-1 bg-border" />
+                      or continue with email
+                      <span className="h-px flex-1 bg-border" />
+                    </div>
+                  </>
+                ) : null}
 
-                <form onSubmit={submit}>
+                <form className={providers.google ? undefined : "mt-7"} onSubmit={submit}>
                   {mode === "register" ? (
                     <label className="block">
                       <span className="text-xs font-semibold text-muted-strong">Your name</span>
@@ -319,19 +373,21 @@ export function AuthCard({
 
                 <div className="mt-6 flex flex-col items-center gap-2 text-sm">
                   <button
-                    className="font-semibold text-accent"
+                    className="min-h-11 rounded-lg px-3 font-semibold text-accent hover:bg-accent-soft"
                     onClick={() => changeMode(mode === "register" ? "login" : "register")}
                     type="button"
                   >
                     {mode === "register" ? "Already have a space? Sign in" : "New here? Create your space"}
                   </button>
-                  <button
-                    className="min-h-9 rounded-lg px-3 text-xs font-semibold text-muted hover:bg-surface-muted hover:text-foreground"
-                    onClick={() => changeMode(mode === "magic-link" ? "login" : "magic-link")}
-                    type="button"
-                  >
-                    {mode === "magic-link" ? "Use a password instead" : "Email me a magic link"}
-                  </button>
+                  {providers.magicLink ? (
+                    <button
+                      className="min-h-9 rounded-lg px-3 text-xs font-semibold text-muted hover:bg-surface-muted hover:text-foreground"
+                      onClick={() => changeMode(mode === "magic-link" ? "login" : "magic-link")}
+                      type="button"
+                    >
+                      {mode === "magic-link" ? "Use a password instead" : "Email me a magic link"}
+                    </button>
+                  ) : null}
                 </div>
               </motion.div>
             )}

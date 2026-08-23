@@ -11,7 +11,6 @@ const initialReadiness: DeviceReadiness = {
   location: "unknown",
   microphone: "unknown",
   network: "online",
-  notifications: "not-available",
   offlineShell: "preparing",
   secureContext: true,
 };

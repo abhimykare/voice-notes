@@ -34,6 +34,11 @@ export const {
     { url: "/offline-memories", revision },
     { url: "/~offline", revision },
   ],
+  // ==> precache only the built app shell; files dropped into public/ are served normally and runtime-cached on use
+  // ==> editorial images are requested through the image optimizer, so their raw originals are deliberately excluded
+  globPatterns: [
+    ".next/static/**/*.{js,css,ico,png,svg,webp,avif,json,webmanifest}",
+  ],
   esbuildOptions: {
     sourcemap: process.env.NODE_ENV !== "production",
   },

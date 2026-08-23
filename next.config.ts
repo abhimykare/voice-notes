@@ -4,6 +4,10 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = withSerwist({
   poweredByHeader: false,
   reactStrictMode: true,
+  images: {
+    // ==> serve AVIF where supported for smaller hero images; WebP remains the fallback
+    formats: ["image/avif", "image/webp"],
+  },
   async headers() {
     return [
       {

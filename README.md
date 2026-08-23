@@ -7,12 +7,12 @@ MemoraVoice AI is a mobile-first, installable voice diary that turns spoken mome
 - Browser-native microphone recording, live speech recognition, partial transcripts, confidence feedback, waveform visualization, language selection, and resilient typed fallback
 - Gemini transcript refinement, titles, emotional summaries, moods, tags, and individual memory reflections
 - MongoDB-backed, owner-scoped memory CRUD with Zod validation and idempotent offline retries
-- Better Auth email/password, Google OAuth, and Resend-backed magic links
+- Better Auth email/password sign-in; Google OAuth and Resend-backed email sign-in links are optional and their UI only appears when the server has the matching credentials configured
 - Searchable list and real calendar views, memory editing/deletion, private speech-synthesis narration, JSON/Markdown export, and structured location labels
-- A responsive landing page, app dashboard, bottom navigation, desktop sidebar, and lightweight original editorial illustrations
+- A server-rendered public landing page (how it works, features, privacy, FAQ) and a `/privacy` data-handling page, plus the app dashboard, bottom navigation, desktop sidebar, and lightweight original editorial illustrations
 - Persisted light/dark/system theming and voice preferences through Zustand
 - Serwist PWA installation, offline draft queues, a cached public demo, and user-scoped IndexedDB reading copies of previously loaded private memories
-- Metadata, Open Graph/Twitter artwork, JSON-LD, `robots.txt`, and `sitemap.xml`
+- Per-page metadata with canonical URLs, a build-time generated Open Graph/Twitter card, JSON-LD (`Organization`, `WebSite`, `WebApplication`, `FAQPage`, `BreadcrumbList`), `robots.txt`, and `sitemap.xml`
 - Vitest, React Testing Library, API tests, and mobile/desktop Playwright flows
 
 ## Stack
@@ -45,10 +45,10 @@ Open [http://localhost:3000](http://localhost:3000). The public interactive samp
 | `GEMINI_MODEL` | Optional model override; defaults to `gemini-2.5-flash` |
 | `BETTER_AUTH_URL` | Public application origin, without a trailing path |
 | `BETTER_AUTH_SECRET` | Random secret containing at least 32 characters |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Optional Google OAuth credentials |
-| `RESEND_API_KEY` / `AUTH_EMAIL_FROM` | Optional magic-link delivery and a verified sender |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Optional Google OAuth credentials; the "Continue with Google" button is rendered only when both are set |
+| `RESEND_API_KEY` / `AUTH_EMAIL_FROM` | Optional email sign-in links; the magic-link option and `/magic-link` route are enabled only when both are set |
 | `MEMORAVOICE_DEMO_DATA` | Serves curated read-only examples if MongoDB is absent |
-| `MEMORAVOICE_DEMO_MODE` | Development-only auth bypass; keep `false` in production |
+| `MEMORAVOICE_DEMO_MODE` | Development-only auth bypass; ignored in production builds |
 | `AI_RATE_LIMIT_MAX` / `AI_RATE_LIMIT_WINDOW_MS` | Per-instance fallback limits for Gemini endpoints |
 
 Generate a Better Auth secret with:
@@ -74,7 +74,7 @@ https://memoravoiceai.vercel.app
 https://memoravoiceai.vercel.app/api/auth/callback/google
 ```
 
-Magic links require a verified Resend sender matching `AUTH_EMAIL_FROM`. Email/password authentication works without Google or Resend.
+Magic links require a verified Resend sender matching `AUTH_EMAIL_FROM`. Email/password authentication works without Google or Resend, and the sign-in screens automatically hide any provider that is not configured on the server.
 
 ## Commands
 
@@ -100,7 +100,9 @@ src/
 │   ├── app/                 protected journal routes
 │   ├── demo/                public interactive sample
 │   ├── offline-memories/    user-scoped offline reading library
+│   ├── privacy/             public data-handling page
 │   ├── serwist/             generated service-worker route
+│   ├── opengraph-image.tsx  build-time social card (reused by twitter-image.tsx)
 │   └── ~offline/            navigation fallback
 ├── components/
 │   ├── pwa/                 install and network behavior
@@ -111,7 +113,7 @@ src/
 ├── features/
 │   ├── auth/
 │   ├── dashboard/
-│   ├── landing/
+│   ├── landing/             server-rendered public pages and their copy (content.ts, privacy-content.ts)
 │   ├── memories/
 │   ├── settings/
 │   └── voice/
@@ -142,7 +144,7 @@ adb reverse tcp:3000 tcp:3000
 
 Open `http://localhost:3000` in Chrome on the phone and install from that origin. If microphone permission was previously denied, allow it in the phone's app/site settings before trying again; browsers cannot display the native prompt again while permission remains blocked.
 
-Public shell assets, `/demo`, `/offline-memories`, and the fallback page are precached. Private `/app` documents and `/api` responses are deliberately network-only so Cache Storage cannot leak one account’s responses into another session. The client stores a separate IndexedDB reading snapshot under the authenticated user ID, clears the active pointer on sign-out, and offers explicit controls to remove cached memories and queued drafts. Offline writes use an account-scoped queue and stable request IDs, preserving the original recording time and preventing duplicate records on retry.
+The built app shell (`/_next/static`), `/`, `/demo`, `/offline-memories`, and the fallback page are precached; files under `public/` are served normally and cached at runtime on first use. Private `/app` documents and `/api` responses are deliberately network-only so Cache Storage cannot leak one account’s responses into another session. The client stores a separate IndexedDB reading snapshot under the authenticated user ID, clears the active pointer on sign-out, and offers explicit controls to remove cached memories and queued drafts. Offline writes use an account-scoped queue and stable request IDs, preserving the original recording time and preventing duplicate records on retry.
 
 ## Voice and location notes
 
@@ -156,8 +158,8 @@ The in-memory AI and location rate limiter protects a single runtime instance. A
 
 1. Import the repository into Vercel.
 2. Add all production environment variables, with `BETTER_AUTH_URL=https://memoravoiceai.vercel.app` and `MEMORAVOICE_DEMO_MODE=false`.
-3. Add the production Google callback URL before enabling Google sign-in.
-4. Deploy and verify `/sign-in`, `/manifest.webmanifest`, `/robots.txt`, and `/sitemap.xml`.
+3. Add the production Google callback URL before enabling Google sign-in; without `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` the Google button is not shown.
+4. Deploy and verify `/`, `/privacy`, `/sign-in`, `/manifest.webmanifest`, `/robots.txt`, `/sitemap.xml`, and `/opengraph-image`.
 5. Run a real sign-up, memory save, refresh, offline reading, and sign-out/cache-clear check against the deployed origin.
 
 ## Sitemap and Google Search Console
@@ -173,8 +175,9 @@ After deployment:
 
 1. Add and verify the `memoravoiceai.vercel.app` URL-prefix property in Google Search Console.
 2. Open **Sitemaps**, submit `sitemap.xml`, and confirm it can be fetched.
-3. Use **URL inspection** on the landing page and request indexing.
-4. Keep private app, API, auth, demo, and offline routes marked `noindex`; only public/shareable memory routes should ever enter the sitemap.
+3. Use **URL inspection** on `/` and `/privacy` and request indexing.
+4. Keep private app, API, auth, demo, and offline routes marked `noindex`; only genuinely public pages belong in the sitemap.
+5. Validate the structured data on `/` with the Rich Results Test (FAQ and software application) after each content change.
 
 ## Assets and attribution
 
