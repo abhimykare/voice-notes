@@ -24,9 +24,33 @@ function authErrorResponse(error: unknown) {
   );
 }
 
+/**
+ * ==> Better Auth answers unexpected internal failures (for example a rejected database connection) with an
+ * ==> empty 500; give the client a readable message instead so the sign-in screen never shows a blank error
+ */
+async function withReadableFailure(response: Response) {
+  if (response.status < 500) {
+    return response;
+  }
+
+  const body = await response.clone().text();
+  if (body.trim().startsWith("{")) {
+    return response;
+  }
+
+  return Response.json(
+    {
+      code: "AUTH_SERVICE_ERROR",
+      message:
+        "The account service hit an unexpected error, most likely while reaching its database. Please try again in a moment.",
+    },
+    { headers: response.headers, status: response.status },
+  );
+}
+
 async function handleAuthRequest(request: Request) {
   try {
-    return await getAuth().handler(request);
+    return await withReadableFailure(await getAuth().handler(request));
   } catch (error) {
     return authErrorResponse(error);
   }
