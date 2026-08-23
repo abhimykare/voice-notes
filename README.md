@@ -11,7 +11,8 @@ MemoraVoice AI is a mobile-first, installable voice diary that turns spoken mome
 - Searchable list and real calendar views, memory editing/deletion, private speech-synthesis narration, JSON/Markdown export, and structured location labels
 - A server-rendered public landing page (how it works, features, privacy, FAQ) and a `/privacy` data-handling page, plus the app dashboard, bottom navigation, desktop sidebar, and lightweight original editorial illustrations
 - Persisted light/dark/system theming and voice preferences through Zustand
-- Serwist PWA installation, offline draft queues, a cached public demo, and user-scoped IndexedDB reading copies of previously loaded private memories
+- Serwist PWA installation with a Home Screen prompt, offline draft queues, a cached public demo, and user-scoped IndexedDB reading copies of previously loaded private memories
+- Web Push reminders at 10:30 PM in the writer's own time zone, sent only on days their page is still empty
 - Per-page metadata with canonical URLs, a build-time generated Open Graph/Twitter card, JSON-LD (`Organization`, `WebSite`, `WebApplication`, `FAQPage`, `BreadcrumbList`), `robots.txt`, and `sitemap.xml`
 - Vitest, React Testing Library, API tests, and mobile/desktop Playwright flows
 
@@ -50,6 +51,9 @@ Open [http://localhost:3000](http://localhost:3000). The public interactive samp
 | `MEMORAVOICE_DEMO_DATA` | Serves curated read-only examples if MongoDB is absent |
 | `MEMORAVOICE_DEMO_MODE` | Development-only auth bypass; ignored in production builds |
 | `AI_RATE_LIMIT_MAX` / `AI_RATE_LIMIT_WINDOW_MS` | Per-instance fallback limits for Gemini endpoints |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | Web Push identity; the reminder UI stays hidden until both are set. Generate with `npx web-push generate-vapid-keys` |
+| `VAPID_SUBJECT` | `mailto:` address Push services can contact |
+| `CRON_SECRET` | Shared secret the reminder cron sends as `Authorization: Bearer <secret>` |
 
 Generate a Better Auth secret with:
 
@@ -161,6 +165,33 @@ The in-memory AI and location rate limiter protects a single runtime instance. A
 3. Add the production Google callback URL before enabling Google sign-in; without `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` the Google button is not shown.
 4. Deploy and verify `/`, `/privacy`, `/sign-in`, `/manifest.webmanifest`, `/robots.txt`, `/sitemap.xml`, and `/opengraph-image`.
 5. Run a real sign-up, memory save, refresh, offline reading, and sign-out/cache-clear check against the deployed origin.
+
+## Nightly reminders
+
+`vercel.json` schedules `GET /api/cron/reminders` at `0 17 * * *` (17:00 UTC = 22:30 IST). The endpoint:
+
+1. rejects any request without `Authorization: Bearer $CRON_SECRET`;
+2. reads every push subscription and works out the local clock time in each writer's own IANA zone;
+3. skips anyone outside a 45-minute window around their chosen reminder time;
+4. skips anyone who already has a page for their local today;
+5. sends one push, records the local date, and deletes subscriptions the browser has dropped (404/410).
+
+Because the schedule is a single daily UTC time, one cron covers one time zone. Move it to hourly (`0 * * * *`) on a plan that allows it and every zone is covered, since the per-writer filtering already happens inside the endpoint.
+
+Test it locally with:
+
+```bash
+curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/reminders
+```
+
+## Merging pre-diary entries
+
+Memories saved before the diary rewrite have no `diaryDate` and show as separate cards for the same day. Fold them into one page per local day:
+
+```bash
+node scripts/merge-legacy-diary-days.mjs --dry-run
+node scripts/merge-legacy-diary-days.mjs --timezone=Asia/Kolkata
+```
 
 ## Sitemap and Google Search Console
 

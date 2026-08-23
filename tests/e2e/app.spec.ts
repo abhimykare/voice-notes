@@ -31,7 +31,7 @@ test("renders the real sign-in form and reports an unavailable backend", async (
   ).toBeVisible();
 });
 
-test("creates a typed voice-memory fallback in the interactive demo", async ({
+test("writes a typed entry into the demo diary without a microphone", async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -43,24 +43,33 @@ test("creates a typed voice-memory fallback in the interactive demo", async ({
   await page.goto("/demo");
 
   await page.getByRole("button", { name: "Capture a memory" }).click();
-  await page.getByRole("button", { name: "Start recording" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Start recording" }).click();
   await expect(
-    page.getByRole("heading", { name: "We couldn’t hear you yet" }),
+    dialog.getByRole("heading", { name: "We couldn’t hear you yet" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Type instead" }).click();
-  await page.getByLabel("Title").fill("A small E2E memory");
-  await page
-    .getByLabel("Transcript")
-    .fill("I paused to notice a calm and beautiful moment today.");
-  await page.getByRole("button", { name: "Save this memory" }).click();
+  await dialog.getByRole("button", { name: "Type instead" }).click();
 
-  await expect(
-    page.getByRole("heading", { name: "Saved in this demo" }),
-  ).toBeVisible();
+  // ==> the diary flow asks for the day's words only; no title or summary fields to fill in
+  await expect(dialog.getByLabel("Title")).toHaveCount(0);
+  await expect(dialog.getByText("Emotional summary")).toHaveCount(0);
+
+  await dialog
+    .getByPlaceholder("Tell your diary about your day…")
+    .fill("I paused to notice a calm and beautiful moment today.");
+  await dialog.getByRole("button", { name: "Write my diary" }).click();
+
+  // ==> the demo never reaches the writing model, so the session waits on the device
+  await expect(dialog.getByText("Saved on this device")).toBeVisible({
+    timeout: 15_000,
+  });
+  await dialog.getByRole("button", { name: "Done" }).click();
   await expect(
     page.getByRole("heading", { name: "Memory timeline" }),
   ).toBeVisible({ timeout: 5_000 });
-  await expect(page.getByText("A small E2E memory", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("I paused to notice a calm and beautiful moment today."),
+  ).toBeVisible();
 });
 
 test("searches the timeline and persists settings with Zustand", async ({
@@ -100,12 +109,12 @@ test("offers focused AI help without changing a memory automatically", async ({
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Hear reflection" })).toBeVisible();
 
+  // ==> editing stays manual: the page is already written, so nothing rewrites it behind the reader
   await page.getByRole("button", { name: "Edit memory" }).click();
-  await page.getByRole("button", { name: "Polish title & summary" }).click();
-  await expect(
-    page.getByText("A sample title suggestion was added. Demo edits stay on this device."),
-  ).toBeVisible();
   await expect(page.getByRole("button", { name: "Save changes" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Polish title & summary" }),
+  ).toHaveCount(0);
 });
 
 test("publishes crawler discovery routes", async ({ request }) => {

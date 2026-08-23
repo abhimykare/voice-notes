@@ -30,10 +30,22 @@ export interface MemoryLocation {
   longitude?: number;
 }
 
+export interface MemoryDiaryEntry {
+  partOfDay: string;
+  recordedAt: string;
+  timeLabel: string;
+}
+
 export interface Memory {
   audioUrl?: string;
   confidence?: number;
   createdAt: string;
+  /** ==> present on diary pages: the speaker's local calendar day as YYYY-MM-DD */
+  diaryDate?: string;
+  /** ==> the spoken sessions folded into this page, earliest first */
+  entries: MemoryDiaryEntry[];
+  /** ==> the written page, one section per spoken session */
+  sections: { body: string; partOfDay: string; timeLabel: string }[];
   emotionTags: string[];
   favorite: boolean;
   id: string;

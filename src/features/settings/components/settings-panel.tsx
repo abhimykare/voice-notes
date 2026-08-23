@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import { DeviceReadinessCard } from "@/components/pwa/device-readiness-card";
+import { DailyReminderCard } from "@/features/settings/components/daily-reminder-card";
 import type { MemoryEntry } from "@/features/memories/types";
 import {
   clearActiveOfflineScope,
@@ -158,8 +159,8 @@ export function SettingsPanel({
         `## ${memory.title}\n\n- captured: ${memory.recordedAt}\n- mood: ${memory.mood}\n- place: ${memory.location}\n- tags: ${memory.tags.join(", ") || "none"}\n\n${memory.summary}\n\n> ${memory.transcript.replaceAll("\n", "\n> ")}`,
     );
     const queuedMemories = queuedDrafts.map(
-      (memory) =>
-        `## ${memory.title} (awaiting sync)\n\n- captured: ${memory.queuedAt}\n- mood: ${memory.mood}\n- tags: ${memory.tags.join(", ") || "none"}\n\n${memory.summary}\n\n> ${memory.transcript.replaceAll("\n", "\n> ")}`,
+      (draft) =>
+        `## Waiting to be written (${draft.diaryDate} ${draft.timeLabel})\n\n- spoken: ${draft.recordedAt}\n\n> ${draft.transcript.replaceAll("\n", "\n> ")}`,
     );
     const markdown = [
       "# MemoraVoice AI export",
@@ -271,6 +272,7 @@ export function SettingsPanel({
             </div>
           </section>
 
+          {demo ? null : <DailyReminderCard />}
           <DeviceReadinessCard />
         </div>
 

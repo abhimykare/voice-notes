@@ -13,12 +13,15 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { motion } from "motion/react";
+import { Skeleton } from "@/components/ui/loader";
 import { MemoryIllustration } from "@/components/illustrations/memory-illustration";
 import { MemoryCard } from "@/features/memories";
 import { computeDayStreak } from "@/features/memories/insights";
 import type { MemoryEntry } from "@/features/memories/types";
 
 interface DashboardHomeProps {
+  /** ==> true while saved pages are still being fetched, so counts are not shown as zero */
+  loading?: boolean;
   memories: readonly MemoryEntry[];
   onExplore: () => void;
   onRecord: () => void;
@@ -33,6 +36,7 @@ function getGreeting() {
 }
 
 export function DashboardHome({
+  loading = false,
   memories,
   onExplore,
   onRecord,
@@ -126,7 +130,9 @@ export function DashboardHome({
         <div className="relative min-h-[235px] overflow-hidden border-t border-[#e8dacd] bg-[#fbf1e2] lg:min-h-full lg:border-t-0 lg:border-l">
           <MemoryIllustration className="absolute inset-0 h-full w-full object-cover object-[62%_center] lg:object-[68%_center]" />
           <div className="absolute right-4 bottom-4 rounded-xl bg-white/90 px-3 py-2 text-xs font-bold text-[#4d4750] shadow-sm">
-            {memories.length} {memories.length === 1 ? "memory" : "memories"} collected
+            {loading
+              ? "Opening your diary…"
+              : `${memories.length} ${memories.length === 1 ? "day" : "days"} written`}
           </div>
         </div>
       </section>
@@ -144,7 +150,11 @@ export function DashboardHome({
               <Icon size={19} />
             </span>
             <div className="mt-3 sm:mt-0">
-              <p className="display-heading text-lg font-semibold text-foreground sm:text-2xl">{value}</p>
+              {loading ? (
+                <Skeleton className="h-6 w-10 sm:h-8" />
+              ) : (
+                <p className="display-heading text-lg font-semibold text-foreground sm:text-2xl">{value}</p>
+              )}
               <p className="mt-0.5 truncate text-[0.62rem] font-semibold text-muted sm:text-xs">{label}</p>
             </div>
           </motion.div>
@@ -156,7 +166,7 @@ export function DashboardHome({
           <div>
             <p className="text-[0.68rem] font-bold tracking-[0.15em] text-accent uppercase">Return to a feeling</p>
             <h2 className="display-heading mt-2 text-2xl font-semibold text-foreground sm:text-3xl">
-              Recent memories
+              Recent days
             </h2>
           </div>
           <button
@@ -169,9 +179,15 @@ export function DashboardHome({
           </button>
         </div>
         <div className="mt-5 grid gap-4 lg:grid-cols-2">
-          {memories.slice(0, 2).map((memory) => (
-            <MemoryCard compact key={memory.id} memory={memory} />
-          ))}
+          {loading
+            ? Array.from({ length: 2 }, (_, index) => (
+                <Skeleton className="h-48 rounded-2xl" key={index} />
+              ))
+            : memories
+                .slice(0, 2)
+                .map((memory) => (
+                  <MemoryCard compact key={memory.id} memory={memory} />
+                ))}
         </div>
       </section>
 

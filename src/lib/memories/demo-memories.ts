@@ -5,6 +5,8 @@ export const demoMemories: readonly Memory[] = [
   {
     confidence: 0.94,
     createdAt: "2026-08-03T07:42:00.000Z",
+    entries: [],
+    sections: [],
     emotionTags: ["peaceful", "present"],
     favorite: true,
     id: "demo-morning-by-the-lake",
@@ -26,6 +28,8 @@ export const demoMemories: readonly Memory[] = [
   {
     confidence: 0.91,
     createdAt: "2026-08-01T20:18:00.000Z",
+    entries: [],
+    sections: [],
     emotionTags: ["connected", "grateful"],
     favorite: false,
     id: "demo-dinner-story",
@@ -46,6 +50,8 @@ export const demoMemories: readonly Memory[] = [
   {
     confidence: 0.89,
     createdAt: "2026-07-29T18:34:00.000Z",
+    entries: [],
+    sections: [],
     emotionTags: ["proud", "hopeful"],
     favorite: false,
     id: "demo-small-brave-step",

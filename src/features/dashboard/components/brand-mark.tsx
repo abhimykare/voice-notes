@@ -18,7 +18,7 @@ export function BrandMark({
       </span>
       {compact ? null : (
         <span
-          className={`display-heading truncate text-[0.96rem] font-semibold tracking-[-0.04em] sm:text-[1.02rem] ${inverse ? "text-white" : onLight ? "text-[#14151c]" : "text-foreground"}`}
+          className={`display-heading hidden truncate text-[0.96rem] font-semibold tracking-[-0.04em] min-[360px]:inline sm:text-[1.02rem] ${inverse ? "text-white" : onLight ? "text-[#14151c]" : "text-foreground"}`}
         >
           MemoraVoice{" "}
           <span className={`font-medium ${inverse ? "text-[#a99cff]" : onLight ? "text-[#5342b8]" : "text-accent"}`}>

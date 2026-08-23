@@ -6,6 +6,8 @@ import {
   models,
 } from "mongoose";
 
+import type { DiarySection, PartOfDay } from "@/domain/diary";
+import { partsOfDay } from "@/domain/diary";
 import type {
   MemoryLocation,
   MemoryMood,
@@ -16,11 +18,24 @@ import {
   memoryProcessingStatuses,
 } from "@/domain/memory";
 
+/** ==> one spoken session that was folded into a day's page */
+export interface DiaryEntryRecord {
+  clientRequestId?: string;
+  partOfDay: PartOfDay;
+  rawTranscript: string;
+  recordedAt: Date;
+  timeLabel: string;
+}
+
 export interface MemoryRecord {
   audioUrl?: string;
   clientRequestId?: string;
   confidence?: number;
   createdAt: Date;
+  /** ==> the speaker's local calendar day; one diary page exists per owner and date */
+  diaryDate?: string;
+  entries: DiaryEntryRecord[];
+  sections: DiarySection[];
   emotionTags: string[];
   favorite: boolean;
   language: string;
@@ -49,9 +64,32 @@ const memoryLocationSchema = new Schema<MemoryLocation>(
   { _id: false },
 );
 
+const diarySectionSchema = new Schema<DiarySection>(
+  {
+    body: { maxlength: 12_000, required: true, trim: true, type: String },
+    partOfDay: { enum: partsOfDay, required: true, type: String },
+    timeLabel: { maxlength: 20, required: true, trim: true, type: String },
+  },
+  { _id: false },
+);
+
+const diaryEntrySchema = new Schema<DiaryEntryRecord>(
+  {
+    clientRequestId: { maxlength: 100, trim: true, type: String },
+    partOfDay: { enum: partsOfDay, required: true, type: String },
+    rawTranscript: { maxlength: 30_000, required: true, trim: true, type: String },
+    recordedAt: { required: true, type: Date },
+    timeLabel: { maxlength: 20, required: true, trim: true, type: String },
+  },
+  { _id: false },
+);
+
 const memorySchema = new Schema<MemoryRecord>(
   {
     audioUrl: { maxlength: 2_048, trim: true, type: String },
+    diaryDate: { trim: true, type: String },
+    entries: { default: [], type: [diaryEntrySchema] },
+    sections: { default: [], type: [diarySectionSchema] },
     clientRequestId: { maxlength: 100, trim: true, type: String },
     confidence: { max: 1, min: 0, type: Number },
     emotionTags: {
@@ -96,6 +134,14 @@ const memorySchema = new Schema<MemoryRecord>(
 );
 
 memorySchema.index({ ownerId: 1, recordedAt: -1 });
+// ==> guarantees a single diary page per owner per local day, even under concurrent saves
+memorySchema.index(
+  { ownerId: 1, diaryDate: 1 },
+  {
+    partialFilterExpression: { diaryDate: { $type: "string" } },
+    unique: true,
+  },
+);
 memorySchema.index(
   { ownerId: 1, clientRequestId: 1 },
   {

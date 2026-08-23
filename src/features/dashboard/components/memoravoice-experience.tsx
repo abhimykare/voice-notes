@@ -7,8 +7,10 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import Link from "next/link";
 import {
   BookHeart,
+  CalendarDays,
   Home,
   Mic,
   Search,
@@ -55,6 +57,12 @@ const navigation = [
   { icon: Settings, id: "settings", label: "Settings" },
 ] as const;
 
+/** ==> the two view tabs that sit left of the record button on phones */
+const mobileLeadingNavigation = [
+  { icon: Home, id: "home", label: "Home" },
+  { icon: BookHeart, id: "memories", label: "Diary" },
+] as const;
+
 const subscribeToNothing = () => () => undefined;
 
 /** ==> the visitor's local date is only known in the browser, so the server renders a neutral placeholder */
@@ -71,9 +79,11 @@ function toDisplayMemory(memory: DomainMemory, localOnly = false): MemoryEntry {
   }).format(new Date(memory.recordedAt));
 
   return {
+    diaryDate: memory.diaryDate,
     emotionTags: memory.emotionTags,
     id: memory.id,
     localOnly,
+    sections: memory.sections,
     location: memory.location?.label ?? "Private location",
     mood: memory.mood,
     recordedAt,
@@ -85,22 +95,25 @@ function toDisplayMemory(memory: DomainMemory, localOnly = false): MemoryEntry {
   };
 }
 
+/** ==> a queued session has not been written up yet, so it shows as a plain waiting note */
 function toLocalMemory(memory: QueuedVoiceDraft): MemoryEntry {
+  const spokenAt = new Date(memory.recordedAt);
+  const preview = memory.transcript.trim();
+
   return {
-    emotionTags: memory.emotionTags,
     id: memory.queueId,
     localOnly: true,
     location: memory.location?.label || "Private location",
-    mood: memory.mood,
+    mood: "reflective",
     recordedAt: new Intl.DateTimeFormat("en", {
       dateStyle: "medium",
       timeStyle: "short",
-    }).format(new Date(memory.recordedAt)),
+    }).format(Number.isNaN(spokenAt.getTime()) ? new Date() : spokenAt),
     recordedAtISO: memory.recordedAt,
-    summary: memory.summary,
-    tags: memory.tags,
-    title: memory.title,
-    transcript: memory.transcript,
+    summary: "Waiting to be written into your diary.",
+    tags: ["waiting to sync"],
+    title: preview.length > 60 ? `${preview.slice(0, 57)}…` : preview,
+    transcript: preview,
   };
 }
 
@@ -145,6 +158,7 @@ export function MemoraVoiceExperience({
   const [memories, setMemories] = useState<readonly MemoryEntry[]>(
     demo ? sampleMemories : [],
   );
+  const [loadingMemories, setLoadingMemories] = useState(!demo);
   const voiceDialogRef = useRef<HTMLDivElement>(null);
   const queueScope = userId || "demo";
   const currentDate = useSyncExternalStore(
@@ -155,6 +169,15 @@ export function MemoraVoiceExperience({
   const weeklyInsight = summarizeRecentWeek(memories);
   const weeklyPeak = Math.max(1, ...weeklyInsight.counts);
 
+  /** ==> sessions still waiting to be written are shown alongside saved pages so nothing looks lost */
+  const withQueuedEntries = useCallback(
+    (saved: readonly MemoryEntry[]) => [
+      ...readOfflineVoiceQueue(queueScope).map(toLocalMemory),
+      ...saved,
+    ],
+    [queueScope],
+  );
+
   const refreshMemories = useCallback(async () => {
     if (demo) {
       return;
@@ -162,16 +185,16 @@ export function MemoraVoiceExperience({
 
     const loadedMemories = await fetchMemories();
     if (loadedMemories !== undefined) {
-      setMemories(loadedMemories);
+      setMemories(withQueuedEntries(loadedMemories));
       await writeOfflineMemoryCache(queueScope, loadedMemories);
       return;
     }
 
     const snapshot = await readOfflineMemoryCache(queueScope);
     if (snapshot) {
-      setMemories(snapshot.memories);
+      setMemories(withQueuedEntries(snapshot.memories));
     }
-  }, [demo, queueScope]);
+  }, [demo, queueScope, withQueuedEntries]);
 
   useEffect(() => {
     let active = true;
@@ -182,6 +205,7 @@ export function MemoraVoiceExperience({
             ...readOfflineVoiceQueue(queueScope).map(toLocalMemory),
             ...sampleMemories,
           ]);
+          setLoadingMemories(false);
         }
       }, 0);
       return () => {
@@ -191,11 +215,17 @@ export function MemoraVoiceExperience({
     }
 
     setActiveOfflineScope(queueScope);
+    // ==> queued sessions render immediately; saved pages arrive with the fetch below
+    const queuedTimer = window.setTimeout(() => {
+      if (active) {
+        setMemories(withQueuedEntries([]));
+      }
+    }, 0);
     void fetchMemories()
       .then(async (loadedMemories) => {
         if (loadedMemories !== undefined) {
           if (active) {
-            setMemories(loadedMemories);
+            setMemories(withQueuedEntries(loadedMemories));
           }
           await writeOfflineMemoryCache(queueScope, loadedMemories);
           return;
@@ -203,15 +233,21 @@ export function MemoraVoiceExperience({
 
         const snapshot = await readOfflineMemoryCache(queueScope);
         if (active && snapshot) {
-          setMemories(snapshot.memories);
+          setMemories(withQueuedEntries(snapshot.memories));
         }
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) {
+          setLoadingMemories(false);
+        }
+      });
 
     return () => {
       active = false;
+      window.clearTimeout(queuedTimer);
     };
-  }, [demo, queueScope]);
+  }, [demo, queueScope, withQueuedEntries]);
 
   useEffect(() => {
     if (!voiceOpen) {
@@ -260,6 +296,15 @@ export function MemoraVoiceExperience({
       <header className="glass-surface safe-area-top sticky top-0 z-40 flex min-h-[4.5rem] items-center justify-between border-b border-border/70 px-5 lg:hidden">
         <BrandMark />
         <div className="flex items-center gap-2">
+          {!demo ? (
+            <Link
+              aria-label="Open diary calendar"
+              className="grid size-11 place-items-center rounded-xl border border-border bg-surface text-muted transition hover:border-accent/30 hover:text-foreground"
+              href="/app/calendar"
+            >
+              <CalendarDays size={18} />
+            </Link>
+          ) : null}
           <button
             aria-label="Search memories"
             className="grid size-11 place-items-center rounded-xl border border-border bg-surface text-muted transition hover:border-accent/30 hover:text-foreground"
@@ -300,6 +345,17 @@ export function MemoraVoiceExperience({
                 {view === id ? <span className="absolute right-3 size-1.5 rounded-full bg-accent" /> : null}
               </button>
             ))}
+            {!demo ? (
+              <Link
+                className="group relative flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-sm font-semibold text-muted transition hover:bg-surface-muted/65 hover:text-foreground"
+                href="/app/calendar"
+              >
+                <span className="grid size-8 place-items-center rounded-lg bg-surface-muted text-muted transition group-hover:text-foreground">
+                  <CalendarDays size={16} />
+                </span>
+                Calendar
+              </Link>
+            ) : null}
           </nav>
           <button
             className="mt-6 flex min-h-13 items-center justify-center gap-2.5 rounded-xl bg-accent px-4 text-sm font-bold text-accent-contrast transition hover:bg-accent-strong"
@@ -362,6 +418,15 @@ export function MemoraVoiceExperience({
               <p className="mt-0.5 text-sm font-semibold">A quiet place to remember</p>
             </div>
             <div className="flex items-center gap-2">
+              {!demo ? (
+                <Link
+                  aria-label="Open diary calendar"
+                  className="grid size-11 place-items-center rounded-xl border border-border bg-surface text-muted shadow-sm transition hover:border-accent/30 hover:text-foreground"
+                  href="/app/calendar"
+                >
+                  <CalendarDays size={18} />
+                </Link>
+              ) : null}
               <button
                 aria-label="Search memories"
                 className="grid size-11 place-items-center rounded-xl border border-border bg-surface text-muted shadow-sm transition hover:border-accent/30 hover:text-foreground"
@@ -390,13 +455,16 @@ export function MemoraVoiceExperience({
             >
               {view === "home" ? (
                 <DashboardHome
+                  loading={loadingMemories}
                   memories={memories}
                   onExplore={() => selectView("memories")}
                   onRecord={() => setVoiceOpen(true)}
                   userName={userName}
                 />
               ) : null}
-              {view === "memories" ? <MemoryTimeline memories={memories} /> : null}
+              {view === "memories" ? (
+                <MemoryTimeline loading={loadingMemories} memories={memories} />
+              ) : null}
               {view === "settings" ? (
                 <SettingsPanel
                   demo={demo}
@@ -412,43 +480,50 @@ export function MemoraVoiceExperience({
 
       <nav
         aria-label="Mobile primary navigation"
-        className="fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-40 mx-auto grid h-16 max-w-[32rem] grid-cols-[1fr_1fr_1.08fr_1fr] items-stretch gap-1 overflow-hidden rounded-2xl border border-border bg-surface p-1.5 shadow-float lg:hidden"
+        style={{ gridTemplateColumns: `repeat(${demo ? 4 : 5}, minmax(0, 1fr))` }}
+        className="fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-40 mx-auto grid h-16 max-w-[34rem] items-stretch gap-0.5 overflow-hidden rounded-2xl border border-border bg-surface/95 p-1.5 shadow-float backdrop-blur-xl lg:hidden"
       >
-        <button
-          aria-current={view === "home" ? "page" : undefined}
-          className={`relative flex h-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl text-[0.625rem] leading-none font-bold ${view === "home" ? "bg-accent-soft text-accent" : "text-muted"}`}
-          onClick={() => selectView("home")}
-          type="button"
-        >
-          <Home size={20} />
-          <span className="max-w-full truncate">Home</span>
-        </button>
-        <button
-          aria-current={view === "memories" ? "page" : undefined}
-          className={`relative flex h-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl text-[0.625rem] leading-none font-bold ${view === "memories" ? "bg-accent-soft text-accent" : "text-muted"}`}
-          onClick={() => selectView("memories")}
-          type="button"
-        >
-          <BookHeart size={20} />
-          <span className="max-w-full truncate">Memories</span>
-        </button>
+        {mobileLeadingNavigation.map(({ icon: Icon, id, label }) => (
+          <button
+            aria-current={view === id ? "page" : undefined}
+            className={`flex h-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl text-[0.625rem] leading-none font-bold transition ${view === id ? "bg-accent-soft text-accent" : "text-muted active:bg-surface-muted"}`}
+            key={id}
+            onClick={() => selectView(id)}
+            type="button"
+          >
+            <Icon size={19} />
+            <span className="max-w-full truncate">{label}</span>
+          </button>
+        ))}
+
         <motion.button
-          aria-label="Capture a new voice memory"
+          aria-label="Record a new diary entry"
           className="flex h-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl bg-accent text-[0.625rem] leading-none font-bold text-accent-contrast"
           onClick={() => setVoiceOpen(true)}
           type="button"
           whileTap={{ scale: 0.94 }}
         >
-          <Mic size={20} />
+          <Mic size={19} />
           <span className="max-w-full truncate">Record</span>
         </motion.button>
+
+        {demo ? null : (
+          <Link
+            className="flex h-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl text-[0.625rem] leading-none font-bold text-muted transition active:bg-surface-muted"
+            href="/app/calendar"
+          >
+            <CalendarDays size={19} />
+            <span className="max-w-full truncate">Calendar</span>
+          </Link>
+        )}
+
         <button
           aria-current={view === "settings" ? "page" : undefined}
-          className={`relative flex h-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl text-[0.625rem] leading-none font-bold ${view === "settings" ? "bg-accent-soft text-accent" : "text-muted"}`}
+          className={`flex h-full min-w-0 flex-col items-center justify-center gap-1 rounded-xl text-[0.625rem] leading-none font-bold transition ${view === "settings" ? "bg-accent-soft text-accent" : "text-muted active:bg-surface-muted"}`}
           onClick={() => selectView("settings")}
           type="button"
         >
-          <Settings size={20} />
+          <Settings size={19} />
           <span className="max-w-full truncate">Settings</span>
         </button>
       </nav>
@@ -463,7 +538,7 @@ export function MemoraVoiceExperience({
           >
             <motion.div
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              aria-label="Capture a new voice memory"
+              aria-label="Record a diary entry"
               aria-modal="true"
               className="mx-auto w-full max-w-3xl"
               exit={{ opacity: 0, scale: 0.98, y: 12 }}
@@ -476,7 +551,7 @@ export function MemoraVoiceExperience({
               <VoiceCapture
                 demo={demo}
                 onClose={() => setVoiceOpen(false)}
-                onSaved={(_, outcome) => {
+                onSaved={(outcome) => {
                   setVoiceOpen(false);
                   selectView("memories");
                   if (demo) {

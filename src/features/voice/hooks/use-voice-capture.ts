@@ -2,12 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useThemeStore } from "@/features/settings/store/theme-store";
+import { localDiaryDate, localTimeLabel } from "@/features/voice/diary-time";
 import {
   createVoiceQueueId,
   enqueueOfflineVoiceDraft,
-  toMemoryCreateInput,
+  toDiaryEntryInput,
 } from "@/features/voice/offline-queue";
-import type { VoiceCaptureStatus, VoiceDraft } from "@/features/voice/types";
+import type {
+  DiaryPage,
+  VoiceCaptureStatus,
+  VoiceDraft,
+} from "@/features/voice/types";
 
 interface RecognitionAlternative {
   confidence: number;
@@ -71,33 +76,6 @@ const preferredRecorderTypes = [
   "audio/mp4",
 ];
 
-interface ProcessMemoryResponse {
-  data?: {
-    emotionTags?: string[];
-    mood?: string;
-    refinedTranscript?: string;
-    summary?: string;
-    tags?: string[];
-    title?: string;
-  };
-}
-
-const supportedMoods = [
-  "calm",
-  "joyful",
-  "grateful",
-  "hopeful",
-  "reflective",
-  "nostalgic",
-  "sad",
-  "anxious",
-  "angry",
-  "neutral",
-] as const;
-
-function isSupportedMood(mood: string | undefined): mood is VoiceDraft["mood"] {
-  return supportedMoods.some((supportedMood) => supportedMood === mood);
-}
 
 function readErrorName(error: unknown) {
   if (
@@ -247,30 +225,34 @@ function getRecorderOptions(): MediaRecorderOptions | undefined {
 function createDraft(
   transcript: string,
   language: string,
+  tone: VoiceDraft["tone"],
   confidence?: number,
-  recordedAt = new Date().toISOString(),
+  spokenAt = new Date(),
 ): VoiceDraft {
-  const cleanedTranscript = transcript.trim();
-  const opening = cleanedTranscript.split(/[.!?]/)[0]?.trim();
-  const title = opening
-    ? opening.split(" ").slice(0, 7).join(" ")
-    : "A moment worth remembering";
-
   return {
     confidence,
-    emotionTags: ["reflective"],
+    diaryDate: localDiaryDate(spokenAt),
     language,
-    mood: "reflective",
-    processingStatus: "draft",
-    rawTranscript: cleanedTranscript,
-    recordedAt,
-    summary: cleanedTranscript
-      ? `A personal reflection about ${title.toLowerCase()}, captured in the moment so its feeling and details can be revisited later.`
-      : "Add a few words below and MemoraVoice will shape them into a gentle, meaningful reflection.",
-    tags: ["reflection", "today"],
-    title,
-    transcript: cleanedTranscript,
+    recordedAt: spokenAt.toISOString(),
+    timeLabel: localTimeLabel(spokenAt),
+    tone,
+    transcript: transcript.trim(),
   };
+}
+
+interface DiaryResponse {
+  data?: DiaryPage;
+  error?: { message?: string };
+  meta?: { merged?: boolean };
+}
+
+async function readDiaryError(response: Response) {
+  try {
+    const payload = (await response.json()) as DiaryResponse;
+    return payload.error?.message;
+  } catch {
+    return undefined;
+  }
 }
 
 export function useVoiceCapture(queueScope: string, localOnly = false) {
@@ -286,6 +268,8 @@ export function useVoiceCapture(queueScope: string, localOnly = false) {
   const [confidence, setConfidence] = useState<number | undefined>(undefined);
   const [levels, setLevels] = useState(initialLevels);
   const [draft, setDraft] = useState<VoiceDraft | undefined>(undefined);
+  const [page, setPage] = useState<DiaryPage | undefined>(undefined);
+  const [merged, setMerged] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
   const [queuedForSync, setQueuedForSync] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(true);
@@ -343,72 +327,92 @@ export function useVoiceCapture(queueScope: string, localOnly = false) {
     }
   }, []);
 
-  const processTranscript = useCallback(
-    async (audioUrl?: string) => {
-      updateStatus("processing");
-      const fallbackDraft = createDraft(
-        transcriptRef.current,
-        language,
-        confidenceRef.current,
-        recordedAtRef.current,
-      );
+  /**
+   * ==> sends one spoken session to the diary API, which writes it into the day's page and saves it
+   * ==> offline or demo sessions are queued locally with the time they were spoken and written later
+   */
+  const writeDiary = useCallback(
+    async (sessionDraft: VoiceDraft) => {
+      const clientRequestId = saveRequestIdRef.current ?? createVoiceQueueId();
+      saveRequestIdRef.current = clientRequestId;
+      setError(undefined);
+      updateStatus("writing");
+
+      if (localOnly || !navigator.onLine) {
+        enqueueOfflineVoiceDraft(queueScope, sessionDraft, clientRequestId);
+        setQueuedForSync(true);
+        setPage(undefined);
+        updateStatus("saved");
+        return "queued" as const;
+      }
 
       try {
-        if (localOnly || !transcriptRef.current.trim() || !navigator.onLine) {
-          throw new Error("processing unavailable");
-        }
-
-        const [response] = await Promise.all([
-          fetch("/api/ai/process", {
-            body: JSON.stringify({
-              language,
-              tone: reflectionTone,
-              transcript: transcriptRef.current,
-            }),
-            headers: { "Content-Type": "application/json" },
-            method: "POST",
+        const response = await fetch("/api/diary", {
+          body: JSON.stringify({
+            ...toDiaryEntryInput(sessionDraft),
+            clientRequestId,
           }),
-          new Promise((resolve) => window.setTimeout(resolve, 850)),
-        ]);
+          headers: { "Content-Type": "application/json" },
+          method: "POST",
+        });
 
         if (!response.ok) {
-          throw new Error("processing unavailable");
+          throw new Error(
+            (await readDiaryError(response)) ??
+              "Your diary entry could not be written just now.",
+          );
         }
 
-        const result = (await response.json()) as ProcessMemoryResponse;
-        const processed = result.data;
-        setDraft({
-          ...fallbackDraft,
-          audioUrl,
-          emotionTags: processed?.emotionTags?.length
-            ? processed.emotionTags
-            : fallbackDraft.emotionTags,
-          mood: isSupportedMood(processed?.mood) ? processed.mood : fallbackDraft.mood,
-          processingStatus: "ready",
-          summary: processed?.summary || fallbackDraft.summary,
-          tags: processed?.tags?.length
-            ? processed.tags
-            : processed?.emotionTags?.length
-              ? processed.emotionTags
-              : fallbackDraft.tags,
-          title: processed?.title || fallbackDraft.title,
-          transcript: processed?.refinedTranscript || fallbackDraft.transcript,
-        });
-      } catch {
-        await new Promise((resolve) => window.setTimeout(resolve, 850));
-        setDraft({
-          ...fallbackDraft,
-          audioUrl,
-          processingStatus: transcriptRef.current.trim() ? "failed" : "draft",
-        });
-        if (transcriptRef.current.trim()) {
-          setError("AI refinement is unavailable right now, so a private local draft was prepared instead.");
-        }
-      } finally {
-        updateStatus("review");
+        const payload = (await response.json()) as DiaryResponse;
+        setPage(payload.data);
+        setMerged(Boolean(payload.meta?.merged));
+        setQueuedForSync(false);
+        updateStatus("saved");
+        return "stored" as const;
+      } catch (writeError) {
+        // ==> nothing is lost: the words wait on this device and are written on the next successful sync
+        enqueueOfflineVoiceDraft(queueScope, sessionDraft, clientRequestId);
+        setQueuedForSync(true);
+        setPage(undefined);
+        setError(
+          writeError instanceof Error
+            ? writeError.message
+            : "Your diary entry could not be written just now.",
+        );
+        updateStatus("saved");
+        return "queued" as const;
       }
     },
-    [language, localOnly, reflectionTone, updateStatus],
+    [localOnly, queueScope, updateStatus],
+  );
+
+  /**
+   * ==> called once recording stops: heard words go straight to the writing model,
+   * ==> and a silent recording falls back to typing instead of a half-filled review form
+   */
+  const finishRecording = useCallback(
+    (audioUrl?: string) => {
+      const spokenAt = new Date(recordedAtRef.current);
+      const sessionDraft = {
+        ...createDraft(
+          transcriptRef.current,
+          language,
+          reflectionTone,
+          confidenceRef.current,
+          Number.isNaN(spokenAt.getTime()) ? new Date() : spokenAt,
+        ),
+        audioUrl,
+      };
+      setDraft(sessionDraft);
+
+      if (!sessionDraft.transcript) {
+        updateStatus("review");
+        return;
+      }
+
+      void writeDiary(sessionDraft);
+    },
+    [language, reflectionTone, updateStatus, writeDiary],
   );
 
   const start = useCallback(async () => {
@@ -419,6 +423,8 @@ export function useVoiceCapture(queueScope: string, localOnly = false) {
     setError(undefined);
     setQueuedForSync(false);
     setDraft(undefined);
+    setPage(undefined);
+    setMerged(false);
     setFinalTranscript("");
     setInterimTranscript("");
     setConfidence(undefined);
@@ -440,7 +446,7 @@ export function useVoiceCapture(queueScope: string, localOnly = false) {
       setError(
         "Microphone permission cannot open from an HTTP or local-network PWA. Remove this shortcut, open MemoraVoice from a valid HTTPS URL, and install it again.",
       );
-      setDraft(createDraft("", language, undefined, recordedAtRef.current));
+      setDraft(createDraft("", language, reflectionTone));
       updateStatus("error");
       return;
     }
@@ -449,7 +455,7 @@ export function useVoiceCapture(queueScope: string, localOnly = false) {
       setError(
         "This installed app cannot access your microphone. Open the same HTTPS site in Chrome or Safari, allow Microphone, then reopen the app.",
       );
-      setDraft(createDraft("", language, undefined, recordedAtRef.current));
+      setDraft(createDraft("", language, reflectionTone));
       updateStatus("error");
       return;
     }
@@ -469,7 +475,7 @@ export function useVoiceCapture(queueScope: string, localOnly = false) {
       }
 
       setError(microphoneErrorMessage(captureError, permissionState));
-      setDraft(createDraft("", language, undefined, recordedAtRef.current));
+      setDraft(createDraft("", language, reflectionTone));
       updateStatus("error");
       return;
     }
@@ -486,7 +492,7 @@ export function useVoiceCapture(queueScope: string, localOnly = false) {
       setError(
         "No active microphone input was found. Choose an input device in your system settings, then try again.",
       );
-      setDraft(createDraft("", language, undefined, recordedAtRef.current));
+      setDraft(createDraft("", language, reflectionTone));
       updateStatus("error");
       return;
     }
@@ -579,7 +585,7 @@ export function useVoiceCapture(queueScope: string, localOnly = false) {
           }
           const audioUrl = blob.size > 0 ? URL.createObjectURL(blob) : undefined;
           audioUrlRef.current = audioUrl;
-          void processTranscript(audioUrl);
+          void finishRecording(audioUrl);
         };
         recorder.start(500);
         recorderRef.current = recorder;
@@ -683,7 +689,7 @@ export function useVoiceCapture(queueScope: string, localOnly = false) {
       setError(
         "This browser could not start audio recording. Update it or try a current version of Chrome, Edge, or Safari.",
       );
-      setDraft(createDraft("", language, undefined, recordedAtRef.current));
+      setDraft(createDraft("", language, reflectionTone));
       updateStatus("error");
       return;
     }
@@ -702,8 +708,9 @@ export function useVoiceCapture(queueScope: string, localOnly = false) {
       1000,
     );
   }, [
+    finishRecording,
     language,
-    processTranscript,
+    reflectionTone,
     releaseStream,
     stopVisualizer,
     updateStatus,
@@ -711,7 +718,7 @@ export function useVoiceCapture(queueScope: string, localOnly = false) {
 
   const stop = useCallback(() => {
     setError(undefined);
-    updateStatus("processing");
+    updateStatus("writing");
     recognitionCanRestartRef.current = false;
     try {
       recognitionRef.current?.stop();
@@ -733,8 +740,8 @@ export function useVoiceCapture(queueScope: string, localOnly = false) {
     }
 
     releaseStream(streamRef.current);
-    void processTranscript();
-  }, [processTranscript, releaseStream, stopVisualizer, updateStatus]);
+    finishRecording();
+  }, [finishRecording, releaseStream, stopVisualizer, updateStatus]);
 
   const reset = useCallback(() => {
     captureSessionRef.current += 1;
@@ -770,6 +777,8 @@ export function useVoiceCapture(queueScope: string, localOnly = false) {
     setError(undefined);
     setQueuedForSync(false);
     setDraft(undefined);
+    setPage(undefined);
+    setMerged(false);
     setFinalTranscript("");
     setInterimTranscript("");
     setConfidence(undefined);
@@ -786,9 +795,9 @@ export function useVoiceCapture(queueScope: string, localOnly = false) {
 
   const typeInstead = useCallback(() => {
     setError(undefined);
-    setDraft(createDraft("", language, undefined, recordedAtRef.current));
+    setDraft(createDraft("", language, reflectionTone));
     updateStatus("review");
-  }, [language, updateStatus]);
+  }, [language, reflectionTone, updateStatus]);
 
   const requestLocation = useCallback(() => {
     if (!locationEnabled) {
@@ -873,45 +882,14 @@ export function useVoiceCapture(queueScope: string, localOnly = false) {
     );
   }, [draft, locationEnabled]);
 
+  /** ==> used by the typed fallback: writes whatever the speaker typed into today's page */
   const save = useCallback(async () => {
-    if (!draft) {
+    if (!draft?.transcript.trim()) {
       return;
     }
 
-    const clientRequestId = saveRequestIdRef.current ?? createVoiceQueueId();
-    saveRequestIdRef.current = clientRequestId;
-
-    if (localOnly || !navigator.onLine) {
-      enqueueOfflineVoiceDraft(queueScope, draft, clientRequestId);
-      setQueuedForSync(true);
-      updateStatus("saved");
-      return "queued" as const;
-    }
-
-    try {
-      const response = await fetch("/api/memories", {
-        body: JSON.stringify({
-          ...toMemoryCreateInput(draft),
-          clientRequestId,
-          rawTranscript: transcriptRef.current || draft.transcript,
-        }),
-        headers: { "Content-Type": "application/json" },
-        method: "POST",
-      });
-
-      if (!response.ok) {
-        throw new Error("save unavailable");
-      }
-      setQueuedForSync(false);
-      updateStatus("saved");
-      return "stored" as const;
-    } catch {
-      enqueueOfflineVoiceDraft(queueScope, draft, clientRequestId);
-      setQueuedForSync(true);
-      updateStatus("saved");
-      return "queued" as const;
-    }
-  }, [draft, localOnly, queueScope, updateStatus]);
+    return writeDiary(draft);
+  }, [draft, writeDiary]);
 
   useEffect(
     () => () => {
@@ -951,6 +929,8 @@ export function useVoiceCapture(queueScope: string, localOnly = false) {
   return {
     confidence,
     draft,
+    merged,
+    page,
     elapsedSeconds,
     error,
     finalTranscript,

@@ -112,27 +112,6 @@ export const memoryListQuerySchema = z
     },
   );
 
-export const processTranscriptSchema = z
-  .object({
-    language: trimmedText(2, 35).default("en-US"),
-    tone: z
-      .enum(["gentle", "concise", "warm", "reflective"])
-      .default("warm"),
-    transcript: trimmedText(3, 30_000),
-  })
-  .strict();
-
-export const processedMemoryContentSchema = z
-  .object({
-    emotionTags: z.array(tagSchema).max(8),
-    mood: z.enum(memoryMoods),
-    refinedTranscript: trimmedText(1, 30_000),
-    summary: trimmedText(1, 1_200),
-    tags: z.array(tagSchema).max(12),
-    title: trimmedText(1, 140),
-  })
-  .strict();
-
 export const memoryReflectionSourceSchema = z
   .object({
     emotionTags: z.array(tagSchema).max(8).default([]),
@@ -171,5 +150,4 @@ export const memoryReflectionSchema = z
 export type MemoryCreateInput = z.infer<typeof memoryCreateSchema>;
 export type MemoryListQuery = z.infer<typeof memoryListQuerySchema>;
 export type MemoryUpdateInput = z.infer<typeof memoryUpdateSchema>;
-export type ProcessTranscriptInput = z.infer<typeof processTranscriptSchema>;
 export type ReflectMemoryInput = z.infer<typeof reflectMemorySchema>;

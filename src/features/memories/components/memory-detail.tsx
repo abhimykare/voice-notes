@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -15,20 +15,22 @@ import {
   Sparkles,
   Trash2,
   Volume2,
-  WandSparkles,
   X,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 
 import { MemoryIllustration } from "@/components/illustrations/memory-illustration";
 import { Button } from "@/components/ui/button";
+import { Loader } from "@/components/ui/loader";
+import { DiaryPageView } from "@/features/memories/components/diary-page-view";
 import { moodStyles } from "@/features/memories/data";
 import type { MemoryEntry } from "@/features/memories/types";
-import { useThemeStore } from "@/features/settings/store/theme-store";
 import { focusFirstControl, keepFocusInside } from "@/lib/focus";
 
 interface MemoryDetailProps {
   backHref: string;
+  /** ==> rendered under the page, used for day-to-day navigation */
+  children?: ReactNode;
   memory: MemoryEntry;
   mutable?: boolean;
 }
@@ -57,9 +59,13 @@ async function readErrorMessage(response: Response) {
   }
 }
 
-export function MemoryDetail({ backHref, memory, mutable = false }: MemoryDetailProps) {
+export function MemoryDetail({
+  backHref,
+  children,
+  memory,
+  mutable = false,
+}: MemoryDetailProps) {
   const router = useRouter();
-  const reflectionTone = useThemeStore((state) => state.reflectionTone);
   const [draft, setDraft] = useState(memory);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -68,7 +74,6 @@ export function MemoryDetail({ backHref, memory, mutable = false }: MemoryDetail
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isReflectionSpeaking, setIsReflectionSpeaking] = useState(false);
   const [reflecting, setReflecting] = useState(false);
-  const [enhancing, setEnhancing] = useState(false);
   const [reflection, setReflection] = useState<Reflection>();
   const [reflectionFocus, setReflectionFocus] = useState<string>();
   const [message, setMessage] = useState<string>();
@@ -184,66 +189,6 @@ export function MemoryDetail({ backHref, memory, mutable = false }: MemoryDetail
       setMessage(error instanceof Error ? error.message : "The memory could not be deleted.");
       setDeleting(false);
       setConfirmDelete(false);
-    }
-  };
-
-  const suggestEdits = async () => {
-    if (!draft.transcript.trim()) {
-      setMessage("Add a transcript before asking AI for suggestions.");
-      return;
-    }
-
-    setEnhancing(true);
-    setMessage(undefined);
-
-    if (!mutable) {
-      await new Promise((resolve) => window.setTimeout(resolve, 450));
-      const opening = draft.transcript.split(/[.!?]/)[0]?.trim();
-      setDraft((current) => ({
-        ...current,
-        title: opening?.split(" ").slice(0, 8).join(" ") || current.title,
-      }));
-      setMessage("A sample title suggestion was added. Demo edits stay on this device.");
-      setEnhancing(false);
-      return;
-    }
-
-    try {
-      const response = await fetch("/api/ai/process", {
-        body: JSON.stringify({
-          language: "en-US",
-          tone: reflectionTone,
-          transcript: draft.transcript,
-        }),
-        headers: { "Content-Type": "application/json" },
-        method: "POST",
-      });
-
-      if (!response.ok) {
-        throw new Error(await readErrorMessage(response));
-      }
-
-      const payload = (await response.json()) as {
-        data?: { summary?: string; title?: string };
-      };
-      if (!payload.data?.title || !payload.data.summary) {
-        throw new Error("AI did not return a complete suggestion. Please try again.");
-      }
-
-      setDraft((current) => ({
-        ...current,
-        summary: payload.data!.summary!,
-        title: payload.data!.title!,
-      }));
-      setMessage("AI suggested a title and summary. Review them before saving.");
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "AI suggestions are unavailable right now. Your edits were kept.",
-      );
-    } finally {
-      setEnhancing(false);
     }
   };
 
@@ -413,36 +358,35 @@ export function MemoryDetail({ backHref, memory, mutable = false }: MemoryDetail
                   />
                 </label>
                 <label className="block">
-                  <span className="text-xs font-semibold text-muted-strong">Transcript</span>
+                  <span className="text-xs font-semibold text-muted-strong">Diary text</span>
                   <textarea
                     className="mt-2 min-h-52 w-full resize-y rounded-2xl border border-border bg-surface-raised px-4 py-3 text-sm leading-7 outline-none focus:border-accent"
                     onChange={(event) => setDraft({ ...draft, transcript: event.target.value })}
                     value={draft.transcript}
                   />
                 </label>
-                <div className="rounded-2xl border border-accent/20 bg-accent-soft/45 p-4">
-                  <button
-                    className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-surface-raised px-4 text-sm font-semibold text-accent shadow-sm disabled:opacity-55"
-                    disabled={enhancing}
-                    onClick={() => void suggestEdits()}
-                    type="button"
-                  >
-                    {enhancing ? <LoaderCircle className="animate-spin" size={16} /> : <WandSparkles size={16} />}
-                    {enhancing ? "Writing suggestions…" : "Polish title & summary"}
-                  </button>
-                  <p className="mt-2 text-xs leading-5 text-muted">
-                    Your transcript is sent to Gemini only when you tap this. Nothing saves automatically.
-                  </p>
-                </div>
                 <div className="flex flex-col gap-3 min-[380px]:flex-row">
                   <Button disabled={saving} onClick={() => void saveChanges()}>
-                    {saving ? <LoaderCircle className="animate-spin" size={17} /> : <Check size={17} />}
+                    {saving ? <Loader size="sm" /> : <Check size={17} />}
                     {saving ? "Saving…" : "Save changes"}
                   </Button>
                   <Button onClick={() => setEditing(false)} variant="secondary">
                     Cancel
                   </Button>
                 </div>
+              </div>
+            ) : draft.sections?.length ? (
+              <div className="mt-8">
+                <h1 className="sr-only">{draft.title}</h1>
+                <DiaryPageView
+                  dateLabel={draft.recordedAt}
+                  page={{
+                    sections: [...draft.sections],
+                    summary: draft.summary,
+                    title: draft.title,
+                  }}
+                  variant="sheet"
+                />
               </div>
             ) : (
               <>
@@ -558,6 +502,7 @@ export function MemoryDetail({ backHref, memory, mutable = false }: MemoryDetail
             </div>
           </aside>
         </article>
+        {children}
       </div>
 
       <AnimatePresence>

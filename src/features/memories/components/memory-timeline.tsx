@@ -1,15 +1,17 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { CalendarDays, LayoutList, Search, SlidersHorizontal } from "lucide-react";
 import { motion } from "motion/react";
+import { MemoryIllustration } from "@/components/illustrations/memory-illustration";
+import { Skeleton } from "@/components/ui/loader";
+import { DiaryCalendar } from "@/features/memories/components/diary-calendar";
 import { MemoryCard } from "@/features/memories/components/memory-card";
-import { moodStyles } from "@/features/memories/data";
 import type { MemoryEntry, MemoryMood } from "@/features/memories/types";
 
 interface MemoryTimelineProps {
+  /** ==> true while saved pages are still loading, so an empty diary is not implied too early */
+  loading?: boolean;
   memories: readonly MemoryEntry[];
 }
 
@@ -29,12 +31,10 @@ const moodFilters: readonly (MemoryMood | "all")[] = [
   "neutral",
 ];
 
-function dayKey(value: Date) {
-  return `${value.getFullYear()}-${value.getMonth()}-${value.getDate()}`;
-}
-
-export function MemoryTimeline({ memories }: MemoryTimelineProps) {
-  const pathname = usePathname();
+export function MemoryTimeline({
+  loading = false,
+  memories,
+}: MemoryTimelineProps) {
   const [query, setQuery] = useState("");
   const [mood, setMood] = useState<MemoryMood | "all">("all");
   const [view, setView] = useState<TimelineView>("list");
@@ -59,48 +59,32 @@ export function MemoryTimeline({ memories }: MemoryTimelineProps) {
     });
   }, [memories, mood, query]);
 
-  const calendar = useMemo(() => {
-    const datedMemories = visibleMemories
-      .map((memory) => ({
-        date: memory.recordedAtISO ? new Date(memory.recordedAtISO) : undefined,
-        memory,
-      }))
-      .filter(
-        (item): item is { date: Date; memory: MemoryEntry } =>
-          Boolean(item.date && !Number.isNaN(item.date.getTime())),
-      );
-    const anchor = datedMemories[0]?.date ?? new Date();
-    const year = anchor.getFullYear();
-    const month = anchor.getMonth();
-    const firstWeekday = new Date(year, month, 1).getDay();
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const cellCount = Math.ceil((firstWeekday + daysInMonth) / 7) * 7;
-    const memoriesByDay = new Map<number, MemoryEntry[]>();
+  /** ==> one calendar cell per written day, keyed by the local date the words were spoken */
+  const calendarDays = useMemo(
+    () =>
+      visibleMemories
+        .map((memory) => {
+          const recorded = memory.recordedAtISO
+            ? new Date(memory.recordedAtISO)
+            : undefined;
+          const diaryDate =
+            memory.diaryDate ??
+            (recorded && !Number.isNaN(recorded.getTime())
+              ? `${recorded.getFullYear()}-${String(recorded.getMonth() + 1).padStart(2, "0")}-${String(recorded.getDate()).padStart(2, "0")}`
+              : undefined);
 
-    for (const item of datedMemories) {
-      if (item.date.getFullYear() !== year || item.date.getMonth() !== month) {
-        continue;
-      }
-
-      const day = item.date.getDate();
-      memoriesByDay.set(day, [...(memoriesByDay.get(day) ?? []), item.memory]);
-    }
-
-    return {
-      cellCount,
-      daysInMonth,
-      firstWeekday,
-      label: new Intl.DateTimeFormat("en", { month: "long", year: "numeric" }).format(
-        anchor,
-      ),
-      memoriesByDay,
-    };
-  }, [visibleMemories]);
-
-  const openLocalMemory = (memory: MemoryEntry) => {
-    setQuery(memory.title);
-    setView("list");
-  };
+          return diaryDate
+            ? {
+                diaryDate,
+                entryCount: memory.sections?.length ?? 1,
+                mood: memory.mood,
+                title: memory.title,
+              }
+            : undefined;
+        })
+        .filter((day): day is NonNullable<typeof day> => day !== undefined),
+    [visibleMemories],
+  );
 
   return (
     <section aria-labelledby="timeline-title" className="mx-auto w-full max-w-6xl">
@@ -171,7 +155,7 @@ export function MemoryTimeline({ memories }: MemoryTimelineProps) {
 
       <div className="mt-5 flex items-center justify-between gap-3">
         <p aria-live="polite" className="text-xs font-semibold text-muted">
-          {visibleMemories.length} {visibleMemories.length === 1 ? "memory" : "memories"}
+          {visibleMemories.length} {visibleMemories.length === 1 ? "day" : "days"}
         </p>
         {query || mood !== "all" ? (
           <button
@@ -187,7 +171,14 @@ export function MemoryTimeline({ memories }: MemoryTimelineProps) {
         ) : null}
       </div>
 
-      {view === "list" ? (
+      {loading ? (
+        <div aria-busy="true" className="mt-4 grid gap-4 lg:grid-cols-2">
+          {Array.from({ length: 4 }, (_, index) => (
+            <Skeleton className="h-56 rounded-2xl" key={index} />
+          ))}
+          <span className="sr-only">Opening your diary</span>
+        </div>
+      ) : view === "list" ? (
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           {visibleMemories.map((memory) => (
             <MemoryCard headingLevel="h2" key={memory.id} memory={memory} />
@@ -196,92 +187,43 @@ export function MemoryTimeline({ memories }: MemoryTimelineProps) {
       ) : (
         <motion.div
           animate={{ opacity: 1, y: 0 }}
-          className="premium-surface mt-4 rounded-2xl p-5 sm:p-7"
+          className="mt-4"
           initial={{ opacity: 0, y: 10 }}
         >
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold tracking-[-0.03em]">{calendar.label}</h2>
-            <span className="rounded-lg bg-accent-soft px-3 py-1.5 text-xs font-semibold text-accent">
-              {visibleMemories.length} moments
-            </span>
-          </div>
-          <div className="mt-6 grid grid-cols-7 gap-1 text-center text-xs text-muted sm:gap-2">
-            {[
-              "Sunday",
-              "Monday",
-              "Tuesday",
-              "Wednesday",
-              "Thursday",
-              "Friday",
-              "Saturday",
-            ].map((day) => (
-              <span aria-label={day} className="py-2 font-bold" key={day}>
-                {day.slice(0, 1)}
-              </span>
-            ))}
-            {Array.from({ length: calendar.cellCount }, (_, index) => {
-              const day = index - calendar.firstWeekday + 1;
-              const dayMemories = calendar.memoriesByDay.get(day) ?? [];
-              const firstMemory = dayMemories[0];
-              const inMonth = day > 0 && day <= calendar.daysInMonth;
-              const dayContent = (
-                <>
-                  {inMonth ? day : "·"}
-                  {firstMemory ? (
-                    <span
-                      className="absolute bottom-1 size-1.5 rounded-full sm:bottom-2"
-                      style={{ backgroundColor: moodStyles[firstMemory.mood].orb }}
-                    />
-                  ) : null}
-                </>
+          <DiaryCalendar
+            days={calendarDays}
+            emptyHint="Nothing written on this day."
+            onSelectDay={(day) => {
+              const match = visibleMemories.find(
+                (memory) => memory.id === day.diaryDate || memory.diaryDate === day.diaryDate,
               );
-
-              if (firstMemory?.localOnly) {
-                return (
-                  <button
-                    aria-label={`Show ${firstMemory.title}${dayMemories.length > 1 ? ` and ${dayMemories.length - 1} more` : ""}`}
-                    className="relative grid aspect-square place-items-center rounded-lg bg-surface-muted/45 text-foreground transition hover:bg-accent-soft sm:rounded-xl"
-                    key={dayKey(new Date(2026, 0, index + 1))}
-                    onClick={() => openLocalMemory(firstMemory)}
-                    type="button"
-                  >
-                    {dayContent}
-                  </button>
-                );
+              if (match) {
+                setQuery(match.title);
+                setView("list");
               }
-
-              if (firstMemory) {
-                const basePath = pathname.startsWith("/app") ? "/app" : "/demo";
-                return (
-                  <Link
-                    aria-label={`Open ${firstMemory.title}${dayMemories.length > 1 ? ` and ${dayMemories.length - 1} more` : ""}`}
-                    className="relative grid aspect-square place-items-center rounded-lg bg-surface-muted/45 text-foreground transition hover:bg-accent-soft sm:rounded-xl"
-                    href={`${basePath}/memories/${firstMemory.id}`}
-                    key={dayKey(new Date(2026, 0, index + 1))}
-                  >
-                    {dayContent}
-                  </Link>
-                );
-              }
-
-              return (
-                <span
-                  aria-hidden={!inMonth}
-                  className={`relative grid aspect-square place-items-center rounded-lg sm:rounded-xl ${inMonth ? "bg-surface-muted/45 text-foreground" : "text-transparent"}`}
-                  key={dayKey(new Date(2026, 0, index + 1))}
-                >
-                  {dayContent}
-                </span>
-              );
-            })}
-          </div>
+            }}
+          />
         </motion.div>
       )}
 
-      {visibleMemories.length === 0 ? (
-        <div className="mt-4 rounded-2xl border border-dashed border-border bg-surface/70 px-6 py-16 text-center">
-          <p className="text-lg font-semibold">No moments match that search.</p>
-          <p className="mt-2 text-sm text-muted">Try another feeling or clear the filters.</p>
+      {!loading && visibleMemories.length === 0 ? (
+        <div className="mt-4 rounded-2xl border border-dashed border-border bg-surface/70 px-6 py-12 text-center">
+          {memories.length === 0 ? (
+            <MemoryIllustration
+              className="mx-auto mb-6 h-40 w-auto max-w-full rounded-2xl object-contain"
+              variant="voiceApp"
+            />
+          ) : null}
+          <p className="text-lg font-semibold">
+            {memories.length === 0
+              ? "Your diary is waiting for its first entry."
+              : "No days match that search."}
+          </p>
+          <p className="mt-2 text-sm text-muted">
+            {memories.length === 0
+              ? "Tap Record and say how your day is going."
+              : "Try another feeling or clear the filters."}
+          </p>
           <button
             className="mt-5 rounded-xl bg-foreground px-5 py-3 text-sm font-semibold text-background"
             onClick={() => {
